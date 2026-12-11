@@ -883,7 +883,7 @@ body.admin{background:var(--paper-deep)}
   .head-nav .nav-list{margin:0;flex:1;min-width:0;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
   .head-nav .nav-list a{padding:11px 10px;font-size:12.5px}
   .head-nav .nav-list a.on::after{left:10px;right:10px;bottom:7px}
-  .head-nav .nav-admin{display:none}
+  .head-nav .nav-admin{font-size:7px;padding:5px 6px;letter-spacing:.1em}
   .head-nav .nav-tip,.head-nav .nav-fund{font-size:10.5px;padding:4px 7px}
   .head-nav .nav-search{font-size:7.5px;padding:5px 3px;letter-spacing:.1em}
   .head-nav .nav-actions{gap:2px}

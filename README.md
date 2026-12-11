@@ -19,7 +19,8 @@
 | `js/core.js` | 데이터 연결(Firebase Realtime Database REST), 약관·방침 문서, 공통 UI |
 | `js/home.js` | 홈 화면 렌더링 |
 | `js/article.js` | 기사 화면 렌더링 |
-| `js/admin.js` | 관리자 화면 (기사 작성·수정·삭제, 사진 압축 업로드, 설정) |
+| `js/admin.js` | 관리자 화면 (기사 작성·수정·삭제, 사진 압축 업로드, 설정, 기사제보 관리) |
+| `js/engage.js` | 기사제보 · 후원하기 모달 (누구나 로그인 없이 이용) |
 
 ## 기사 저장 위치
 
@@ -27,6 +28,13 @@ Firebase Realtime Database `heung-office-default-rtdb`의 하위 경로를 사�
 
 - `/thebridgenews/articles/{기사ID}` — 기사 본문
 - `/thebridgenews/meta` — 사이트 공개 여부, 관리자 비밀번호 해시, 등록 정보
+- `/thebridgenews/tips/{제보ID}` — 독자가 보낸 기사제보 (관리자 화면 ‘기사제보’ 탭에서 상태 변경·삭제)
+
+## 기사제보 · 후원하기
+
+- 홈·기사 화면 상단 네비게이션과 하단 푸터에 `기사제보` · `후원하기` 버튼이 있습니다. `index.html#tip`, `index.html#support`로 바로 열 수도 있습니다.
+- **기사제보**: 이름(닉네임)·연락처(선택)·제목·내용을 적어 보내면 `/thebridgenews/tips`에 `status: "new"`로 저장됩니다. 관리자 화면의 ‘기사제보’ 탭에서 새 제보/확인함/기사화로 상태를 바꾸고, 답장(메일)·삭제할 수 있습니다.
+- **후원하기**: 공익 모금이 아니라 「더 브릿지」 취재·운영을 응원하는 후원임을 밝히고, 우리은행 1002-632-219308(예금주 길성은) 계좌와 ‘계좌번호 복사’ 버튼을 보여 줍니다.
 
 ## 디자인
 
@@ -44,6 +52,7 @@ Firebase Realtime Database `heung-office-default-rtdb`의 하위 경로를 사�
 2. 기사는 `status: published` 이면서 `meta.siteOpen === true` 일 때만 홈에 나타납니다.
 3. 등록증이 나오면 관리자 → 설정에서 등록번호·등록일·발행소 주소를 입력하면 하단 표기에 바로 반영됩니다.
 4. 도메인 연결 시 이 저장소 루트에 `CNAME` 파일(`thebridgenews.kr`)을 추가하고, 가비아 DNS에 GitHub Pages 주소를 설정합니다.
+5. 관리자 로그인은 https(보안 접속)에서 `crypto.subtle`을 쓰고, http로 열었을 때는 같은 값의 순수 JS SHA-256으로 계산합니다. 두 경우 모두 같은 비밀번호로 들어갑니다.
 
 ## 법적 표기
 

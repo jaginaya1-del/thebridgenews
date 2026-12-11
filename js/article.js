@@ -75,6 +75,8 @@
       '<div class="article-foot"><span>THE BRIDGE · 사람과 지역, 세상을 잇는 미디어</span><span>무단 전재 및 재배포 금지</span></div>' +
       '<div style="display:flex;gap:8px;margin-top:24px;flex-wrap:wrap">' +
         '<button class="icon-btn" id="copyLink">기사 링크 복사</button>' +
+        '<button class="icon-btn" type="button" data-tip-open>기사제보</button>' +
+        '<button class="icon-btn" type="button" data-fund-open>후원하기</button>' +
         '<a class="btn ghost sm" href="index.html">지면으로</a>' +
         '<a class="btn ghost sm" href="index.html?cat=' + encodeURIComponent(a.category || 'all') + '">' +
           esc(B.catLabel(a.category)) + ' 기사 더 보기</a>' +

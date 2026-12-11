@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="apple-touch-icon" href="assets/favicon.svg">
-<link rel="stylesheet" href="css/style.css?v=20261211e">
+<link rel="stylesheet" href="css/style.css?v=20261211f">
 </head>
 <body>
 
@@ -46,6 +46,8 @@
   <div class="wrap">
     <div class="nav-list" id="navList"></div>
     <div class="nav-actions">
+      <button class="nav-tip" type="button" data-tip-open>기사제보</button>
+      <button class="nav-fund" type="button" data-fund-open>후원하기</button>
       <button class="nav-search" id="searchToggle" type="button">Search</button>
       <a class="nav-admin" href="admin.html">Admin</a>
     </div>
@@ -90,8 +92,9 @@
           <span>발행인·편집인 <b>길성은</b></span>
           <span>등록 <b id="chipReg">신청 예정</b></span>
         </div>
-        <div style="margin-top:20px">
-          <a class="btn ghost sm" data-mail href="mailto:jaginaya1@gmail.com">제보 · 문의하기</a>
+        <div style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ghost sm" type="button" data-tip-open>기사제보 하기</button>
+          <button class="btn ghost sm" type="button" data-fund-open>후원하기</button>
         </div>
         <div class="page-no" style="margin-top:24px">Page 01</div>
       </article>
@@ -145,7 +148,7 @@
         <p>동네에서 있었던 작은 변화와 사람들 사이의 온기를 기록합니다. 제보 한 통이 한 편의 기사가 됩니다.</p>
         <div class="band-foot">
           <span class="page-no">Page 02</span>
-          <a href="mailto:jaginaya1@gmail.com" data-mail style="font-size:12px;border-bottom:1px solid var(--line)">소식 제보</a>
+          <button class="link-btn" type="button" data-tip-open>소식 제보</button>
         </div>
       </article>
 
@@ -156,7 +159,7 @@
         <p>손으로 만든 것, 계절에 맞춰 먹는 것, 그리고 하루를 조금 더 나답게 만드는 취향에 관한 이야기.</p>
         <div class="band-foot">
           <span class="page-no">Page 06</span>
-          <a href="mailto:jaginaya1@gmail.com" data-mail style="font-size:12px;border-bottom:1px solid var(--line)">이야기 보내기</a>
+          <button class="link-btn" type="button" data-tip-open>이야기 보내기</button>
         </div>
       </article>
 
@@ -227,6 +230,8 @@
       <button class="strong" data-legal="terms">이용약관</button>
       <button class="strong" data-legal="privacy">개인정보처리방침</button>
       <button data-legal="youth">청소년보호정책</button>
+      <button data-tip-open>기사제보</button>
+      <button data-fund-open>후원하기</button>
       <a href="admin.html">관리자</a>
       <span class="copy">© 2026 The Bridge. All rights reserved.</span>
     </div>
@@ -254,8 +259,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=20261211e"></script>
-<script src="js/core.js?v=20261211e"></script>
-<script src="js/home.js?v=20261211e"></script>
+<script src="js/config.js?v=20261211f"></script>
+<script src="js/core.js?v=20261211f"></script>
+<script src="js/home.js?v=20261211f"></script>
+<script src="js/engage.js?v=20261211f"></script>
 </body>
 </html>

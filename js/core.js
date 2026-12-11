@@ -103,7 +103,27 @@
       });
     },
     save: function (id, data) { return dbPut('/articles/' + encodeURIComponent(id), data); },
-    remove: function (id) { return dbDel('/articles/' + encodeURIComponent(id)); }
+    remove: function (id) { return dbDel('/articles/' + encodeURIComponent(id)); },
+
+    /* -------- 기사제보 -------- */
+    tips: function () {
+      return dbGet('/tips').then(function (v) { api.lastError = null; return listOf(v); })
+        .catch(function (e) { api.lastError = e; return []; });
+    },
+    tipPost: function (data) {
+      return fetch(DB + '/tips.json', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+      }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      });
+    },
+    tipPatch: function (id, patch) {
+      return fetch(DB + '/tips/' + encodeURIComponent(id) + '.json', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch)
+      }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    },
+    tipRemove: function (id) { return dbDel('/tips/' + encodeURIComponent(id)); }
   };
 
   /* ---------------- article body renderer ---------------- */

@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#15181d">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="stylesheet" href="css/style.css?v=20261211e">
+<link rel="stylesheet" href="css/style.css?v=20261211f">
 </head>
 <body class="admin">
 
@@ -50,6 +50,7 @@
       <div class="tabs">
         <button data-tab="list" class="on">기사 관리</button>
         <button data-tab="edit">글쓰기</button>
+        <button data-tab="tips">기사제보 <span class="tab-n" id="tipNewCount" style="display:none">0</span></button>
         <button data-tab="set">설정</button>
       </div>
     </div>
@@ -138,6 +139,26 @@
       </div>
     </div>
 
+    <!-- 기사제보 -->
+    <div class="tab-pane" id="pane-tips">
+      <div class="panel" style="padding:22px 24px">
+        <div class="panel-head">
+          <h2>들어온 기사제보</h2>
+          <div class="ph-right">
+            <select class="select" id="tipFilter" style="width:auto;padding:7px 10px;font-size:12.5px">
+              <option value="all">전체</option>
+              <option value="new">새 제보</option>
+              <option value="checked">확인함</option>
+              <option value="article">기사화</option>
+            </select>
+            <button class="icon-btn" id="tipRefresh" type="button">새로고침</button>
+          </div>
+        </div>
+        <p class="tip-help">독자가 홈페이지에서 보낸 제보가 이곳에 쌓입니다. 상태를 바꾸면 바로 저장되고, 사이트에는 공개되지 않습니다.</p>
+        <div id="tipList"><p style="color:var(--muted);font-size:13px">불러오는 중…</p></div>
+      </div>
+    </div>
+
     <!-- 설정 -->
     <div class="tab-pane" id="pane-set">
       <div class="panel">
@@ -193,8 +214,8 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=20261211e"></script>
-<script src="js/core.js?v=20261211e"></script>
-<script src="js/admin.js?v=20261211e"></script>
+<script src="js/config.js?v=20261211f"></script>
+<script src="js/core.js?v=20261211f"></script>
+<script src="js/admin.js?v=20261211f"></script>
 </body>
 </html>

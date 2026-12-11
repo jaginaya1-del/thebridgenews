@@ -6,7 +6,7 @@
   var B = window.Bridge, C = B.cfg;
   var $ = B.$, esc = B.esc;
 
-  var state = { articles: [], meta: null, editing: null, image: '', imageCaption: '' };
+  var state = { articles: [], tips: [], meta: null, editing: null, image: '', imageCaption: '' };
 
   /* ---------- helpers ---------- */
   function sha256(text) {
@@ -84,6 +84,7 @@
     $('#appView').style.display = '';
     $('#logoutBtn').style.display = '';
     loadAll();
+    loadTips();
   }
 
   /* ---------- data ---------- */
@@ -183,6 +184,127 @@
       loadAll();
     }).catch(function () { B.toast('삭제에 실패했습니다.'); });
   }
+
+  /* ---------- 기사제보 ---------- */
+  var TIP_STATUS = {
+    new:     { label: '새 제보', cls: 't-new' },
+    checked: { label: '확인함',  cls: 't-checked' },
+    article: { label: '기사화',  cls: 't-article' }
+  };
+
+  function loadTips() {
+    B.api.tips().then(function (list) {
+      state.tips = list.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      renderTips();
+      renderTipBadge();
+    }).catch(function (err) {
+      console.warn(err);
+      $('#tipList').innerHTML = '<p style="color:#9C4A3F;font-size:13px">제보 목록을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</p>';
+    });
+  }
+
+  function renderTipBadge() {
+    var n = state.tips.filter(function (t) { return (t.status || 'new') === 'new'; }).length;
+    var b = document.getElementById('tipNewCount');
+    if (!b) return;
+    b.textContent = n;
+    b.style.display = n ? 'inline-block' : 'none';
+  }
+
+  function tipStatus(t) { return TIP_STATUS[t.status] ? t.status : 'new'; }
+
+  function renderTips() {
+    var host = $('#tipList');
+    if (!host) return;
+    var filter = ($('#tipFilter') || {}).value || 'all';
+    var list = state.tips.filter(function (t) { return filter === 'all' || tipStatus(t) === filter; });
+
+    if (!state.tips.length) {
+      host.innerHTML = '<div style="text-align:center;padding:36px 10px;color:var(--muted);font-size:13.5px">' +
+        '아직 들어온 제보가 없습니다.<br><span style="color:var(--faint);font-size:12.5px">독자가 사이트의 ‘기사제보’로 보낸 내용이 이곳에 모입니다.</span></div>';
+      return;
+    }
+    if (!list.length) {
+      host.innerHTML = '<p style="color:var(--faint);font-size:13px;padding:24px 0">해당 상태의 제보가 없습니다.</p>';
+      return;
+    }
+
+    host.innerHTML = list.map(function (t) {
+      var st = tipStatus(t);
+      var meta = TIP_STATUS[st];
+      var contact = String(t.contact || '').trim();
+      var isMail = /@/.test(contact);
+      var opts = ['new', 'checked', 'article'].map(function (k) {
+        return '<option value="' + k + '"' + (k === st ? ' selected' : '') + '>' + TIP_STATUS[k].label + '</option>';
+      }).join('');
+
+      return '<div class="tip-row" data-id="' + esc(t.id) + '">' +
+        '<div>' +
+          '<div class="tp-h">' +
+            '<p class="tp-title">' + esc(t.title || '(제목 없음)') + '</p>' +
+            '<span class="badge ' + meta.cls + '">' + meta.label + '</span>' +
+          '</div>' +
+          '<div class="tp-meta">' +
+            '<span>' + esc(t.name || '익명') + '</span>' +
+            (contact ? '<span>' + esc(contact) + '</span>' : '<span>연락처 없음</span>') +
+            '<span>' + esc(B.fmtDateTime(t.createdAt)) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="tp-acts">' +
+          '<select class="select" data-act="status">' + opts + '</select>' +
+          (isMail ? '<a class="icon-btn" href="mailto:' + esc(contact) + '?subject=' + encodeURIComponent('더 브릿지 제보 확인') + '">답장</a>' : '') +
+          '<button class="icon-btn del" data-act="del" type="button">삭제</button>' +
+        '</div>' +
+        (t.message ? '<div class="tp-msg">' + esc(t.message) + '</div>' : '') +
+      '</div>';
+    }).join('');
+
+    B.$$('.tip-row', host).forEach(function (row) {
+      var id = row.getAttribute('data-id');
+      var sel = row.querySelector('[data-act="status"]');
+      if (sel) sel.addEventListener('change', function () {
+        setTipStatus(id, this.value, this);
+      });
+      var del = row.querySelector('[data-act="del"]');
+      if (del) del.addEventListener('click', function () {
+        var t = state.tips.filter(function (x) { return x.id === id; })[0] || {};
+        removeTip(id, t.title || '(제목 없음)');
+      });
+    });
+  }
+
+  function setTipStatus(id, status, sel) {
+    if (!TIP_STATUS[status]) return;
+    var t = state.tips.filter(function (x) { return x.id === id; })[0];
+    var prev = t ? tipStatus(t) : 'new';
+    if (sel) sel.disabled = true;
+    B.api.tipPatch(id, { status: status }).then(function () {
+      if (t) t.status = status;
+      if (sel) sel.disabled = false;
+      renderTipBadge();
+      if (status !== 'new' && prev === 'new') renderTips();
+      B.toast('제보 상태를 ‘' + TIP_STATUS[status].label + '’(으)로 바꿨습니다');
+    }).catch(function () {
+      if (sel) { sel.disabled = false; sel.value = prev; }
+      B.toast('상태를 바꾸지 못했습니다. 연결을 확인해 주세요.');
+    });
+  }
+
+  function removeTip(id, title) {
+    if (!window.confirm('「' + title + '」 제보를 정말 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+    B.api.tipRemove(id).then(function () {
+      state.tips = state.tips.filter(function (x) { return x.id !== id; });
+      renderTips(); renderTipBadge();
+      B.toast('제보를 삭제했습니다');
+    }).catch(function () { B.toast('삭제에 실패했습니다.'); });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var f = document.getElementById('tipFilter');
+    if (f) f.addEventListener('change', renderTips);
+    var r = document.getElementById('tipRefresh');
+    if (r) r.addEventListener('click', function () { B.toast('제보 목록을 새로 불러옵니다'); loadTips(); });
+  });
 
   /* ---------- settings ---------- */
   function renderSettings() {

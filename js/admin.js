@@ -86,6 +86,20 @@
   function byDateDesc(a, b) {
     return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
   }
+
+  /* 로그인 상태 저장 — 저장소를 막아 둔 브라우저(전체 쿠키 차단·사생활 보호)
+     에서도 로그인이 되도록, 저장소 오류는 넘기고 이번 화면 동안만 기억합니다. */
+  var memAuth = false;
+  function authGet() {
+    try { return sessionStorage.getItem('bridge.admin') === '1'; } catch (e) { return memAuth; }
+  }
+  function authSet(on) {
+    memAuth = on;
+    try {
+      if (on) { sessionStorage.setItem('bridge.admin', '1'); localStorage.setItem('bridge.admin', '1'); }
+      else { sessionStorage.removeItem('bridge.admin'); localStorage.removeItem('bridge.admin'); }
+    } catch (e) {}
+  }
   function switchTab(name) {
     B.$$('.tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === name); });
     B.$$('.tab-pane').forEach(function (p) { p.classList.toggle('on', p.id === 'pane-' + name); });
@@ -99,7 +113,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     fillCategorySelect();
     B.api.meta().then(function (m) { state.meta = m || {}; }).catch(function () { state.meta = {}; });
-    if (sessionStorage.getItem('bridge.admin') === '1') showApp(); else showLogin();
+    if (authGet()) showApp(); else showLogin();
   });
 
   function showLogin() {
@@ -119,8 +133,7 @@
       var target = (state.meta && state.meta.pwHash) || C.adminHash;
       return sha256(pw).then(function (h) {
         if (h === target) {
-          sessionStorage.setItem('bridge.admin', '1');
-          localStorage.setItem('bridge.admin', '1');
+          authSet(true);
           showApp();
         } else {
           err.textContent = '비밀번호가 맞지 않습니다.';
@@ -137,8 +150,7 @@
   });
 
   $('#logoutBtn').addEventListener('click', function () {
-    sessionStorage.removeItem('bridge.admin');
-    localStorage.removeItem('bridge.admin');
+    authSet(false);
     location.reload();
   });
 

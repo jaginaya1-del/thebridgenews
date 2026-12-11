@@ -28,8 +28,8 @@
   }
   function todayKo() {
     var d = new Date();
-    var w = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
-    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + w + '요일';
+    var w = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()];
+    return d.getFullYear() + '. ' + pad(d.getMonth() + 1) + '. ' + pad(d.getDate()) + ' ' + w;
   }
   function catLabel(key) {
     for (var i = 0; i < C.categories.length; i++) if (C.categories[i].key === key) return C.categories[i].label;
@@ -48,9 +48,16 @@
   }
 
   /* ---------------- data layer (Firebase RTDB REST) ---------------- */
+  function timeout(ms) {
+    var c = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (c) c.abort(); }, ms);
+    return { signal: c ? c.signal : undefined, done: function () { clearTimeout(t); } };
+  }
   function dbGet(path) {
-    return fetch(DB + path + '.json', { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    var t = timeout(20000);
+    return fetch(DB + path + '.json', { cache: 'no-store', signal: t.signal })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (v) { t.done(); return v; }, function (e) { t.done(); throw e; });
   }
   function dbPut(path, val) {
     return fetch(DB + path + '.json', {
@@ -73,15 +80,17 @@
   var api = {
     base: DB,
     meta: function () {
-      return dbGet('/meta').catch(function () { return null; });
+      return dbGet('/meta').catch(function (e) { api.lastError = e; return null; });
     },
     saveMeta: function (patch) {
       return fetch(DB + '/meta.json', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch)
       }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
     },
+    lastError: null,
     articles: function () {
-      return dbGet('/articles').then(listOf).catch(function () { return []; });
+      return dbGet('/articles').then(function (v) { api.lastError = null; return listOf(v); })
+        .catch(function (e) { api.lastError = e; return []; });
     },
     published: function () {
       return api.articles().then(function (all) {
@@ -267,12 +276,12 @@
       setText('footRegNo', m.regNo);
       setText('chipReg', m.regNo);
       B_setBadge('등록 완료');
-      var reg = document.querySelector('footer .reg');
-      if (reg) { reg.textContent = '등록 완료'; reg.style.background = '#e7f1e9'; reg.style.color = '#2f6b43'; reg.style.borderColor = '#cfe3d5'; }
+      var reg = document.querySelector('footer .reg-tag');
+      if (reg) { reg.textContent = '등록 완료'; reg.style.background = '#EFF3EA'; reg.style.color = '#4E6B4A'; reg.style.borderColor = '#B9C7B4'; }
     }
     if (m.regDate) setText('footRegDate', m.regDate);
     if (m.address) setText('footAddress', m.address);
-    if (m.phone) setText('footPhone', m.phone + ' · ');
+    if (m.phone) setText('footPhone', m.phone + '  ·  ');
     if (m.email) {
       $$('[data-bind-mail]').forEach(function (n) {
         n.textContent = m.email; n.setAttribute('href', 'mailto:' + m.email);
@@ -285,9 +294,25 @@
     if (b) b.textContent = txt;
   }
 
+  function wireSearch() {
+    var t = document.getElementById('searchToggle');
+    var bar = document.getElementById('searchBar');
+    if (!t || !bar) return;
+    t.addEventListener('click', function () {
+      bar.classList.toggle('open');
+      if (bar.classList.contains('open')) {
+        var i = document.getElementById('searchInput');
+        if (i) { i.focus(); }
+      }
+    });
+    var c = document.getElementById('searchClose');
+    if (c) c.addEventListener('click', function () { bar.classList.remove('open'); });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     paintChrome();
     wireLegal();
+    wireSearch();
     if (document.querySelector('footer')) {
       api.meta().then(function (m) { applyMetaChrome(m); }).catch(function () {});
     }

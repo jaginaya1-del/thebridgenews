@@ -67,8 +67,19 @@ button{font-family:inherit;cursor:pointer}
 .head-top .ht-issue b{font-weight:600;color:var(--ink-2);letter-spacing:.14em}
 
 .masthead{position:relative;padding:6px 0 14px;text-align:center}
+.mast-lockup{
+  display:grid;grid-template-columns:1fr auto 1fr;
+  align-items:center;column-gap:clamp(10px,2vw,26px);
+}
+.mast-emblem{grid-column:1;justify-self:end;display:flex;align-items:center}
+.mast-emblem img{
+  display:block;width:auto;height:clamp(56px,7.5vw,108px);
+  opacity:.8;
+  /* 제호 글자 잉크 높이의 중앙에 오도록 살짝 내림 */
+  transform:translateY(7%);
+}
 .masthead h1{
-  margin:0;
+  grid-column:2;margin:0;
   font-family:var(--serif);
   font-weight:900;
   font-size:clamp(46px,8vw,104px);
@@ -873,6 +884,8 @@ body.admin{background:var(--paper-deep)}
   .head-top{font-size:9px;letter-spacing:.16em;padding-bottom:8px}
   .head-top .ht-today{display:none}
   .masthead{padding:2px 0 10px}
+  .mast-lockup{column-gap:8px}
+  .mast-emblem img{height:clamp(38px,13.3vw,52px)}
   .masthead h1{font-size:clamp(40px,13vw,58px);letter-spacing:-0.05em}
   .masthead .mast-en{font-size:9px;letter-spacing:.46em;text-indent:.46em;margin-top:6px}
   .masthead .mast-rule{margin-top:12px;height:2px}

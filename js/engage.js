@@ -50,8 +50,8 @@
             '</label>' +
             '<button class="btn accent block" type="submit" id="tipSubmit">제보 보내기</button>' +
           '</form>' +
-          '<p class="tip-alt">사진이나 자료가 있거나 급한 소식이면 <b><a href="mailto:' + esc(EMAIL) + '">' + esc(EMAIL) + '</a></b>으로 보내 주셔도 됩니다. 제보자의 신원은 취재 과정에서 보호합니다.</p>' +
           '<div class="tip-done" id="tipDone" hidden></div>' +
+          '<p class="tip-alt">사진이나 자료가 있거나 급한 소식이면 <b><a href="mailto:' + esc(EMAIL) + '">' + esc(EMAIL) + '</a></b>으로 보내 주셔도 됩니다. 제보자의 신원은 취재 과정에서 보호합니다.</p>' +
         '</div>' +
       '</div>' +
     '</div>';

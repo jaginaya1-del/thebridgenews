@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/img/favicon-thebridge.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-thebridge-32.png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=20261211l">
+<link rel="stylesheet" href="css/style.css?v=20261213a">
 </head>
 <body>
 
@@ -63,9 +63,23 @@
   </div>
 </div>
 
+<!-- ─────────── 지역(Region) 필터 ─────────── -->
+<div class="region-bar">
+  <div class="wrap">
+    <span class="rb-k">Region</span>
+    <nav class="rb-list" id="regionList" aria-label="지역별 기사 보기"></nav>
+    <button class="rb-ad" type="button" data-ad-open>광고·제휴 문의</button>
+  </div>
+</div>
+
 <main class="page-body">
   <div class="article-wrap" id="artMain">
     <div class="empty-note"><span class="en">Loading</span><h2>기사를 불러오는 중입니다</h2><p>잠시만 기다려 주세요.</p></div>
+  </div>
+
+  <!-- 광고 자리: 기사 본문 하단 -->
+  <div class="article-wrap">
+    <div class="ad-slot ad-article" data-ad-slot="article_bottom"></div>
   </div>
 </main>
 
@@ -76,7 +90,7 @@
         <div class="cb-en">The Bridge</div>
         <div class="cb-ko">더 브릿지</div>
         <div class="cb-tag">People · Region · World</div>
-        <p class="cb-desc">경기도 광주에서 시작하는 지역 인터넷신문. 사람과 사람, 지역과 세상을 잇는 이야기를 전합니다.</p>
+        <p class="cb-desc">경기 광주에서 시작해 전국의 지역과 사람을 잇는 인터넷신문. 지역과 지역, 사람과 세상을 잇는 이야기를 전합니다.</p>
       </div>
       <div class="colo-info">
         <dl>
@@ -96,6 +110,7 @@
       <button data-legal="youth">청소년보호정책</button>
       <button data-tip-open>기사제보</button>
       <button data-fund-open>후원하기</button>
+      <button data-ad-open>광고·제휴</button>
       <a href="admin.html">관리자</a>
       <span class="copy">© 2026 The Bridge. All rights reserved.</span>
     </div>
@@ -119,9 +134,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=20261211i"></script>
-<script src="js/core.js?v=20261211i"></script>
-<script src="js/article.js?v=20261211i"></script>
-<script src="js/engage.js?v=20261211i"></script>
+<script src="js/config.js?v=20261213a"></script>
+<script src="js/core.js?v=20261213a"></script>
+<script src="js/article.js?v=20261213a"></script>
+<script src="js/engage.js?v=20261213a"></script>
 </body>
 </html>

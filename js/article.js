@@ -55,7 +55,8 @@
 
     var h = '<article>' +
       '<header class="article-head">' +
-        '<div class="a-cat">' + esc(CAT_EN[a.category] || 'The Bridge') + ' · ' + esc(B.catLabel(a.category)) + '</div>' +
+        '<div class="a-cat">' + esc(CAT_EN[a.category] || 'The Bridge') + ' · ' + esc(B.catLabel(a.category)) +
+          ' <span class="a-region">· ' + esc(B.regionLabel(B.regionOf(a))) + '</span></div>' +
         '<h1>' + esc(a.title) + '</h1>' +
         (a.subtitle ? '<p class="a-sub">' + esc(a.subtitle) + '</p>' : '') +
         '<div class="article-meta">' +
@@ -111,6 +112,8 @@
       if (!a) { notFound(); return; }
       if (a.status !== 'published' && !preview) { notFound('아직 발행되지 않은 기사입니다'); return; }
       render(a, pub);
+      B.paintRegions(B.regionOf(a));
+      B.renderAds();
     }).catch(function (err) {
       console.warn(err);
       notFound('기사를 불러오지 못했습니다');

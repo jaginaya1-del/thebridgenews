@@ -19,8 +19,8 @@
 | `js/core.js` | 데이터 연결(Firebase Realtime Database REST), 약관·방침 문서, 공통 UI |
 | `js/home.js` | 홈 화면 렌더링 |
 | `js/article.js` | 기사 화면 렌더링 |
-| `js/admin.js` | 관리자 화면 (기사 작성·수정·삭제, 사진 압축 업로드, 설정, 기사제보 관리) |
-| `js/engage.js` | 기사제보 · 후원하기 모달 (누구나 로그인 없이 이용) |
+| `js/admin.js` | 관리자 화면 (기사 작성·수정·삭제, 사진 압축 업로드, 설정, 기사제보 관리, 광고·제휴 문의 관리) |
+| `js/engage.js` | 기사제보 · 후원하기 · 광고·제휴 문의 모달 (누구나 로그인 없이 이용) |
 
 ## 기사 저장 위치
 
@@ -29,6 +29,28 @@ Firebase Realtime Database `heung-office-default-rtdb`의 하위 경로를 사�
 - `/thebridgenews/articles/{기사ID}` — 기사 본문
 - `/thebridgenews/meta` — 사이트 공개 여부, 관리자 비밀번호 해시, 등록 정보
 - `/thebridgenews/tips/{제보ID}` — 독자가 보낸 기사제보 (관리자 화면 ‘기사제보’ 탭에서 상태 변경·삭제)
+- `/thebridgenews/ads/{광고ID}` — 지면 광고 (`title`, `sub`, `image`, `link`, `slot`, `order`, `active`)
+- `/thebridgenews/ad_inquiries/{문의ID}` — 광고·제휴 문의 (관리자 화면 ‘광고 관리’ 탭)
+
+## 지역(Region) 플랫폼 구조
+
+- `js/config.js`의 `regions`에 지역 목록이 있습니다. 기본은 `전체 지역 · 전국 · 경기·광주 · 수도권 · 충청·강원 · 영남 · 호남·제주` 7개입니다.
+- 기사마다 `region` 값이 저장되고(관리자 글쓰기의 ‘지역’ 선택, 기본값 `경기·광주`), 홈·기사 화면 상단의 **지역 필터**로 모아 봅니다. `?region=sudogwon`처럼 주소로도 들어갈 수 있습니다.
+- `수도권`은 `match` 설정으로 `경기·광주` 기사를 함께 보여 줍니다. 지역을 더하거나 이름을 바꾸려면 `regions` 배열만 고치면 됩니다.
+
+## 광고 자리
+
+종이신문 톤의 `AD · SPONSORED` 박스가 세 곳에 놓입니다.
+
+| 슬롯 | 위치 |
+|---|---|
+| `sidebar` | 홈 1면 오른쪽 사이드바 하단 |
+| `mid_strip` | 홈 지면 중간 가로 띠 |
+| `article_bottom` | 기사 본문 하단 |
+
+- 관리자 → **광고 관리** 탭에서 제목·문구·이미지(자동 축소 또는 URL)·연결 링크·자리·순서·ON/OFF를 다룹니다. 끈 광고는 사이트에 나오지 않고 보관됩니다.
+- 등록된 광고가 없는 자리에는 ‘광고·제휴 안내 (Sponsored Space)’ 자리 안내가 나오고, 누르면 광고·제휴 문의 창이 열립니다. 이 안내는 관리자 → 설정 → ‘광고 자리’에서 끌 수 있습니다.
+- 광고·제휴 문의는 `index.html#ad`로도 바로 열립니다.
 
 ## 기사제보 · 후원하기
 

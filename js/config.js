@@ -8,6 +8,9 @@ window.BRIDGE = {
     name:     '더 브릿지',
     nameEn:   'THE BRIDGE',
     tagline:  '사람과 지역, 세상을 잇는 미디어',
+    // 전국 확장 플랫폼 소개 문구
+    intro:    '경기 광주에서 시작해 전국의 지역과 사람을 잇는 인터넷신문',
+    introLong:'지역과 지역, 사람과 세상을 잇는 인터넷신문',
     // 경기도청 인터넷신문 등록 정보 (등록증이 나오면 아래 값을 채워 주세요)
     regNo:    '등록 신청 예정',
     regDate:  '등록 신청 예정',
@@ -34,6 +37,32 @@ window.BRIDGE = {
     { key:'people',  label:'피플·인터뷰', en:'PEOPLE' },
     { key:'opinion', label:'오피니언',    en:'OPINION' }
   ],
+
+  // 지역(Region) — 기사마다 한 곳을 골라 붙이고, 독자는 지역별로 모아 봅니다.
+  //  · key      : 기사 데이터에 저장되는 값
+  //  · match    : 함께 묶어 볼 하위 지역 (예: 수도권은 경기·광주 기사도 함께 보여 줌)
+  //  · 기본값은 '경기·광주'(gwangju)입니다.
+  regions: [
+    { key:'all',       label:'전체 지역', en:'ALL' },
+    { key:'national',  label:'전국',      en:'NATIONAL' },
+    { key:'gwangju',   label:'경기·광주', en:'GWANGJU' },
+    { key:'sudogwon',  label:'수도권',    en:'CAPITAL', match:['sudogwon', 'gwangju'] },
+    { key:'chunggang', label:'충청·강원', en:'CHUNG·GANGWON' },
+    { key:'yeongnam',  label:'영남',      en:'YEONGNAM' },
+    { key:'honamjeju', label:'호남·제주', en:'HONAM·JEJU' }
+  ],
+  defaultRegion: 'gwangju',
+
+  // 지면 감성 광고 자리 — 슬롯 이름은 기사 데이터의 ads/slot 값과 같습니다.
+  ads: {
+    // 등록된 광고가 없는 자리에 '광고·제휴 안내'를 보여 줄지 (관리자 [설정]에서도 바꿀 수 있습니다)
+    showPlaceholder: true,
+    slots: [
+      { key:'sidebar',        label:'1면 사이드바' },
+      { key:'mid_strip',      label:'지면 중간 띠' },
+      { key:'article_bottom', label:'기사 하단' }
+    ]
+  },
 
   // 관리자 첫 비밀번호: thebridge2026  (관리자 화면 [설정] 탭에서 바꿀 수 있습니다)
   // 아래는 그 비밀번호의 SHA-256 값입니다. 비밀번호 자체는 저장되지 않습니다.

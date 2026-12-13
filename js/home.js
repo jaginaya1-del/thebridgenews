@@ -7,9 +7,14 @@
   var $ = B.$, esc = B.esc;
 
   var params = new URLSearchParams(location.search);
-  var state = { cat: params.get('cat') || 'all', q: (params.get('q') || '').trim() };
+  var state = {
+    cat: params.get('cat') || 'all',
+    region: params.get('region') || 'all',
+    q: (params.get('q') || '').trim()
+  };
 
   B.paintNav(state.cat);
+  B.paintRegions(state.region);
 
   var sf = $('#searchForm');
   if (sf) sf.addEventListener('submit', function (e) {
@@ -18,6 +23,7 @@
     var u = new URLSearchParams();
     if (v) u.set('q', v);
     if (state.cat !== 'all') u.set('cat', state.cat);
+    if (state.region !== 'all') u.set('region', state.region);
     location.search = u.toString();
   });
 
@@ -54,7 +60,9 @@
   function liveMarkup(meta, list) {
     if (!list.length) {
       return '<div class="empty-note"><span class="en">No Article</span>' +
-        '<h2>해당하는 기사가 아직 없습니다</h2><p>다른 카테고리를 선택하시거나 검색어를 바꿔 보세요.</p>' +
+        '<h2>해당하는 기사가 아직 없습니다</h2><p>' +
+        (state.region !== 'all' ? '‘' + esc(B.regionLabel(state.region)) + '’ 지역의 기사가 아직 올라오지 않았습니다. ' : '') +
+        '다른 카테고리·지역을 선택하시거나 검색어를 바꿔 보세요.</p>' +
         '<p style="margin-top:20px"><a class="btn ghost sm" href="index.html">전체 기사 보기</a></p></div>';
     }
 
@@ -103,15 +111,20 @@
           '<div class="ts-num">0' + (i + 1) + '</div>' +
           '<p class="ts-title">' + esc(a.title) + '</p>' +
           (a.subtitle ? '<p class="ts-desc">' + esc(B.strip(a.subtitle, 70)) + '</p>' : '') +
-          '<div class="ts-page">' + esc(B.catLabel(a.category)) + ' · ' + esc(B.fmtDate(a.publishedAt || a.createdAt)) + '</div>' +
+          '<div class="ts-page">' + esc(B.catLabel(a.category)) + ' · ' + esc(B.regionLabel(B.regionOf(a))) + ' · ' + esc(B.fmtDate(a.publishedAt || a.createdAt)) + '</div>' +
           '</a>';
       });
     } else {
       h += '<p class="ts-note">아직 주요 소식이 없습니다.</p>';
     }
+    /* 광고 자리: 1면 사이드바 하단 */
+    h += '<div class="ad-slot ad-side" data-ad-slot="sidebar"></div>';
     h += '</aside>';
 
     h += '</section>';
+
+    /* 광고 자리: 지면 중간 가로 띠 */
+    h += '<div class="ad-slot ad-mid" data-ad-slot="mid_strip"></div>';
 
     /* 아래 3단 */
     var bandCount = (b1 ? 1 : 0) + (b2 ? 1 : 0) + 1;
@@ -183,6 +196,7 @@
 
       var list = pub.filter(function (a) {
         if (state.cat !== 'all' && a.category !== state.cat) return false;
+        if (!B.regionMatches(a, state.region)) return false;
         if (state.q) {
           var hay = (a.title + ' ' + (a.subtitle || '') + ' ' + (a.body || '') + ' ' + (a.author || '')).toLowerCase();
           if (hay.indexOf(state.q.toLowerCase()) < 0) return false;
@@ -199,6 +213,7 @@
         area.innerHTML = liveMarkup(meta, list);
       }
       setLiveChrome(meta, list.length);
+      B.renderAds();
       window.scrollTo(0, 0);
     }).catch(function (err) {
       console.warn('[bridge] load failed', err);

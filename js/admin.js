@@ -6,7 +6,8 @@
   var B = window.Bridge, C = B.cfg;
   var $ = B.$, esc = B.esc;
 
-  var state = { articles: [], tips: [], meta: null, editing: null, image: '', imageCaption: '' };
+  var state = { articles: [], tips: [], ads: [], adInquiries: [], meta: null, editing: null, image: '', imageCaption: '',
+    editingAd: null, adImage: '' };
 
   /* ---------- helpers ---------- */
   /* crypto.subtle은 https(보안 컨텍스트)에서만 동작합니다.
@@ -112,6 +113,8 @@
   /* ---------- boot ---------- */
   document.addEventListener('DOMContentLoaded', function () {
     fillCategorySelect();
+    fillRegionSelect();
+    fillAdSlotSelect();
     B.api.meta().then(function (m) { state.meta = m || {}; }).catch(function () { state.meta = {}; });
     if (authGet()) showApp(); else showLogin();
   });
@@ -160,6 +163,8 @@
     $('#logoutBtn').style.display = '';
     loadAll();
     loadTips();
+    loadAds();
+    loadAdInquiries();
   }
 
   /* ---------- data ---------- */
@@ -214,6 +219,7 @@
           '<div class="ai-meta">' +
             '<span class="badge ' + (isPub ? 'pub">발행' : 'draft">임시저장') + '</span>' +
             '<span>' + esc(B.catLabel(a.category)) + '</span>' +
+            '<span>' + esc(B.regionLabel(B.regionOf(a))) + '</span>' +
             '<span>' + esc(a.author || '') + '</span>' +
             '<span>' + esc(B.fmtDate(a.updatedAt || a.createdAt)) + '</span>' +
           '</div>' +
@@ -381,11 +387,303 @@
     if (r) r.addEventListener('click', function () { B.toast('제보 목록을 새로 불러옵니다'); loadTips(); });
   });
 
+  /* ---------- 광고 ---------- */
+  function adSlotLabel(k) {
+    if (k === 'any') return '위치 미정';
+    var slots = (C.ads && C.ads.slots) || [];
+    for (var i = 0; i < slots.length; i++) if (slots[i].key === k) return slots[i].label;
+    return k || '-';
+  }
+
+  var INQ_STATUS = {
+    new:     { label: '새 문의',   cls: 't-new' },
+    checked: { label: '확인함',    cls: 't-checked' },
+    done:    { label: '진행 완료', cls: 't-article' }
+  };
+
+  function loadAds() {
+    B.api.ads().then(function (list) {
+      state.ads = list.slice().sort(function (a, b) {
+        return ((a.order || 0) - (b.order || 0)) || ((b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+      });
+      renderAdList();
+    }).catch(function (err) {
+      console.warn(err);
+      var host = $('#adList');
+      if (host) host.innerHTML = '<p style="color:#9C4A3F;font-size:13px">광고 목록을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</p>';
+    });
+  }
+
+  function renderAdList() {
+    var host = $('#adList');
+    if (!host) return;
+    if (!state.ads.length) {
+      host.innerHTML = '<div style="text-align:center;padding:34px 10px;color:var(--muted);font-size:13.5px">' +
+        '아직 등록된 광고가 없습니다.<br><span style="color:var(--faint);font-size:12.5px">위에서 첫 광고를 등록하면 사이트 지면에 바로 올라갑니다.</span></div>';
+      return;
+    }
+    host.innerHTML = state.ads.map(function (ad) {
+      var on = ad.active !== false;
+      return '<div class="adm-item' + (on ? '' : ' is-off') + '" data-id="' + esc(ad.id) + '">' +
+        '<div class="ai-thumb">' + (ad.image ? '<img src="' + esc(ad.image) + '" alt="">' : '') + '</div>' +
+        '<div>' +
+          '<p class="ai-title">' + esc(ad.title || '(제목 없음)') + '</p>' +
+          '<div class="ai-meta">' +
+            '<span>' + esc(adSlotLabel(ad.slot)) + '</span>' +
+            '<span>' + (on ? '노출 중' : '꺼짐') + '</span>' +
+            '<span>' + esc(B.fmtDate(ad.updatedAt || ad.createdAt)) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ai-actions">' +
+          '<button class="icon-btn" data-act="edit">수정</button>' +
+          '<button class="icon-btn" data-act="toggle">' + (on ? '끄기' : '켜기') + '</button>' +
+          '<button class="icon-btn del" data-act="del">삭제</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    B.$$('#adList .adm-item [data-act]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.closest('.adm-item').getAttribute('data-id');
+        var ad = state.ads.filter(function (x) { return x.id === id; })[0];
+        if (!ad) return;
+        var act = btn.getAttribute('data-act');
+        if (act === 'edit') openAdEditor(ad);
+        if (act === 'toggle') toggleAd(ad);
+        if (act === 'del') removeAd(ad);
+      });
+    });
+  }
+
+  function paintAdImage(src) {
+    var wrap = $('#adImgPreview'), img = $('#adImgPreviewImg');
+    if (!wrap) return;
+    if (src) { img.src = src; wrap.style.display = 'block'; }
+    else { img.removeAttribute('src'); wrap.style.display = 'none'; }
+    state.adImage = src || '';
+  }
+
+  function paintAdSwitch(on) {
+    var sw = $('#adActiveSw'), lb = $('#adActiveLabel');
+    if (sw) sw.checked = on;
+    if (lb) lb.textContent = on ? '지면에 노출 중' : '꺼짐 (보관 중)';
+  }
+
+  function resetAdEditor() {
+    state.editingAd = null;
+    state.adImage = '';
+    $('#adEditorTitle').textContent = '새 광고 등록';
+    $('#adTitle').value = '';
+    $('#adSub').value = '';
+    $('#adLink').value = '';
+    $('#adImgUrl').value = '';
+    $('#adOrder').value = '1';
+    var first = ((C.ads && C.ads.slots) || [])[0];
+    if (first) $('#adSlotSel').value = first.key;
+    $('#adEditStatus').style.display = 'none';
+    $('#adDelBtn').style.display = 'none';
+    paintAdSwitch(true);
+    paintAdImage(null);
+  }
+
+  function openAdEditor(ad) {
+    state.editingAd = ad;
+    state.adImage = ad.image || '';
+    $('#adEditorTitle').textContent = '광고 수정';
+    $('#adTitle').value = ad.title || '';
+    $('#adSub').value = ad.sub || '';
+    $('#adLink').value = ad.link || '';
+    $('#adImgUrl').value = /^https?:/.test(ad.image || '') ? ad.image : '';
+    $('#adOrder').value = String(typeof ad.order === 'number' ? ad.order : 1);
+    if (ad.slot) $('#adSlotSel').value = ad.slot;
+    var st = $('#adEditStatus');
+    st.style.display = '';
+    st.className = 'badge ' + (ad.active !== false ? 'pub' : 'draft');
+    st.textContent = ad.active !== false ? '노출 중' : '꺼짐';
+    $('#adDelBtn').style.display = '';
+    paintAdSwitch(ad.active !== false);
+    paintAdImage(ad.image || '');
+    switchTab('ads');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function collectAd() {
+    var title = $('#adTitle').value.trim();
+    if (!title) { B.toast('광고 제목을 적어 주세요'); $('#adTitle').focus(); return null; }
+    var now = Date.now();
+    var cur = state.editingAd || {};
+    return {
+      title: title,
+      sub: $('#adSub').value.trim(),
+      image: state.adImage || '',
+      link: $('#adLink').value.trim(),
+      slot: $('#adSlotSel').value,
+      order: Number($('#adOrder').value) || 0,
+      active: $('#adActiveSw').checked,
+      createdAt: cur.createdAt || now,
+      updatedAt: now
+    };
+  }
+
+  function persistAd() {
+    var data = collectAd();
+    if (!data) return;
+    var id = (state.editingAd && state.editingAd.id) || ('ad' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+    var btn = $('#adSaveBtn');
+    var label = btn.textContent;
+    btn.disabled = true; btn.textContent = '저장 중…';
+    B.api.adSave(id, data).then(function () {
+      data.id = id;
+      state.editingAd = data;
+      $('#adEditorTitle').textContent = '광고 수정';
+      $('#adDelBtn').style.display = '';
+      var st = $('#adEditStatus');
+      st.style.display = ''; st.className = 'badge ' + (data.active ? 'pub' : 'draft');
+      st.textContent = data.active ? '노출 중' : '꺼짐';
+      B.toast('광고를 저장했습니다. 사이트 지면에 반영됩니다');
+      loadAds();
+    }).catch(function (err) {
+      console.warn(err);
+      B.toast('광고 저장에 실패했습니다. 연결을 확인해 주세요.');
+    }).then(function () {
+      btn.disabled = false; btn.textContent = label;
+    });
+  }
+
+  function toggleAd(ad) {
+    var next = !(ad.active !== false);
+    var data = Object.assign({}, ad, { active: next, updatedAt: Date.now() });
+    B.api.adSave(ad.id, data).then(function () {
+      ad.active = next;
+      B.toast(next ? '광고를 지면에 올렸습니다' : '광고를 지면에서 뺐습니다');
+      if (state.editingAd && state.editingAd.id === ad.id) openAdEditor(ad);
+      loadAds();
+    }).catch(function () { B.toast('변경에 실패했습니다. 연결을 확인해 주세요.'); });
+  }
+
+  function removeAd(ad) {
+    if (!window.confirm('「' + (ad.title || '광고') + '」 광고를 정말 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+    B.api.adRemove(ad.id).then(function () {
+      B.toast('광고를 삭제했습니다');
+      if (state.editingAd && state.editingAd.id === ad.id) resetAdEditor();
+      loadAds();
+    }).catch(function () { B.toast('삭제에 실패했습니다.'); });
+  }
+
+  /* ---------- 광고·제휴 문의 ---------- */
+  function loadAdInquiries() {
+    B.api.adInquiries().then(function (list) {
+      state.adInquiries = list.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      renderAdInquiries();
+      renderAdInqBadge();
+    }).catch(function (err) {
+      console.warn(err);
+      var host = $('#adInqList');
+      if (host) host.innerHTML = '<p style="color:#9C4A3F;font-size:13px">광고 문의를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</p>';
+    });
+  }
+
+  function renderAdInqBadge() {
+    var n = state.adInquiries.filter(function (x) { return inqStatus(x) === 'new'; }).length;
+    var b = document.getElementById('adNewCount');
+    if (!b) return;
+    b.textContent = n;
+    b.style.display = n ? 'inline-block' : 'none';
+  }
+
+  function inqStatus(x) { return INQ_STATUS[x.status] ? x.status : 'new'; }
+
+  function renderAdInquiries() {
+    var host = $('#adInqList');
+    if (!host) return;
+    var filter = ($('#adInqFilter') || {}).value || 'all';
+    var list = state.adInquiries.filter(function (x) { return filter === 'all' || inqStatus(x) === filter; });
+
+    if (!state.adInquiries.length) {
+      host.innerHTML = '<div style="text-align:center;padding:36px 10px;color:var(--muted);font-size:13.5px">' +
+        '아직 들어온 광고 문의가 없습니다.<br><span style="color:var(--faint);font-size:12.5px">사이트의 ‘광고·제휴 문의’로 들어온 내용이 이곳에 모입니다.</span></div>';
+      return;
+    }
+    if (!list.length) {
+      host.innerHTML = '<p style="color:var(--faint);font-size:13px;padding:24px 0">해당 상태의 문의가 없습니다.</p>';
+      return;
+    }
+
+    host.innerHTML = list.map(function (x) {
+      var st = inqStatus(x);
+      var meta = INQ_STATUS[st];
+      var contact = String(x.contact || '').trim();
+      var isMail = /@/.test(contact);
+      var opts = ['new', 'checked', 'done'].map(function (k) {
+        return '<option value="' + k + '"' + (k === st ? ' selected' : '') + '>' + INQ_STATUS[k].label + '</option>';
+      }).join('');
+
+      return '<div class="tip-row" data-id="' + esc(x.id) + '">' +
+        '<div>' +
+          '<div class="tp-h">' +
+            '<p class="tp-title">' + esc(x.name || '(이름 없음)') + ' · ' + esc(adSlotLabel(x.slot) || '위치 미정') + '</p>' +
+            '<span class="badge ' + meta.cls + '">' + meta.label + '</span>' +
+          '</div>' +
+          '<div class="tp-meta">' +
+            (contact ? '<span>' + esc(contact) + '</span>' : '<span>연락처 없음</span>') +
+            '<span>' + esc(B.fmtDateTime(x.createdAt)) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="tp-acts">' +
+          '<select class="select" data-act="status">' + opts + '</select>' +
+          (isMail ? '<a class="icon-btn" href="mailto:' + esc(contact) + '?subject=' + encodeURIComponent('더 브릿지 광고 문의 회신') + '">답장</a>' : '') +
+          '<button class="icon-btn del" data-act="del" type="button">삭제</button>' +
+        '</div>' +
+        (x.message ? '<div class="tp-msg">' + esc(x.message) + '</div>' : '') +
+      '</div>';
+    }).join('');
+
+    B.$$('.tip-row', host).forEach(function (row) {
+      var id = row.getAttribute('data-id');
+      var sel = row.querySelector('[data-act="status"]');
+      if (sel) sel.addEventListener('change', function () { setInqStatus(id, this.value, this); });
+      var del = row.querySelector('[data-act="del"]');
+      if (del) del.addEventListener('click', function () {
+        var x = state.adInquiries.filter(function (y) { return y.id === id; })[0] || {};
+        removeInq(id, x.name || '(이름 없음)');
+      });
+    });
+  }
+
+  function setInqStatus(id, status, sel) {
+    if (!INQ_STATUS[status]) return;
+    var x = state.adInquiries.filter(function (y) { return y.id === id; })[0];
+    var prev = x ? inqStatus(x) : 'new';
+    if (sel) sel.disabled = true;
+    B.api.adInquiryPatch(id, { status: status }).then(function () {
+      if (x) x.status = status;
+      if (sel) sel.disabled = false;
+      renderAdInqBadge();
+      if (status !== 'new' && prev === 'new') renderAdInquiries();
+      B.toast('문의 상태를 ‘' + INQ_STATUS[status].label + '’(으)로 바꿨습니다');
+    }).catch(function () {
+      if (sel) { sel.disabled = false; sel.value = prev; }
+      B.toast('상태를 바꾸지 못했습니다. 연결을 확인해 주세요.');
+    });
+  }
+
+  function removeInq(id, name) {
+    if (!window.confirm('「' + name + '」 광고 문의를 정말 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+    B.api.adInquiryRemove(id).then(function () {
+      state.adInquiries = state.adInquiries.filter(function (x) { return x.id !== id; });
+      renderAdInquiries(); renderAdInqBadge();
+      B.toast('문의를 삭제했습니다');
+    }).catch(function () { B.toast('삭제에 실패했습니다.'); });
+  }
+
   /* ---------- settings ---------- */
   function renderSettings() {
     var m = state.meta || {};
     $('#siteOpenSw').checked = m.siteOpen === true;
     $('#swLabel').textContent = m.siteOpen === true ? '공개 중 (발행한 기사가 홈에 보입니다)' : '창간 준비 중 (기사 비공개)';
+    var ph = m.adPlaceholder !== false;
+    if ($('#adPlaceholderSw')) $('#adPlaceholderSw').checked = ph;
+    if ($('#adPlaceholderLabel')) $('#adPlaceholderLabel').textContent = ph ? '안내문 표시' : '안내문 표시 안 함';
     $('#sRegNo').value = m.regNo || '';
     $('#sRegDate').value = m.regDate || '';
     $('#sAddress').value = m.address || '';
@@ -403,6 +701,18 @@
       this.checked = !on;
       B.toast('변경에 실패했습니다.');
     }.bind(this));
+  });
+
+  $('#adPlaceholderSw').addEventListener('change', function () {
+    var on = this.checked, self = this;
+    B.api.saveMeta({ adPlaceholder: on }).then(function () {
+      state.meta = Object.assign({}, state.meta || {}, { adPlaceholder: on });
+      $('#adPlaceholderLabel').textContent = on ? '안내문 표시' : '안내문 표시 안 함';
+      B.toast(on ? '빈 광고 자리에 안내문을 보여 줍니다' : '빈 광고 자리는 비워 둡니다');
+    }).catch(function () {
+      self.checked = !on;
+      B.toast('변경에 실패했습니다.');
+    });
   });
 
   $('#saveInfoBtn').addEventListener('click', function () {
@@ -449,6 +759,22 @@
       .map(function (c) { return '<option value="' + c.key + '">' + c.label + '</option>'; }).join('');
   }
 
+  function fillRegionSelect() {
+    var host = $('#fRegion');
+    if (!host) return;
+    host.innerHTML = (C.regions || []).filter(function (r) { return r.key !== 'all'; })
+      .map(function (r) {
+        return '<option value="' + esc(r.key) + '"' + (r.key === C.defaultRegion ? ' selected' : '') + '>' + esc(r.label) + '</option>';
+      }).join('');
+  }
+
+  function fillAdSlotSelect() {
+    var host = $('#adSlotSel');
+    if (!host) return;
+    host.innerHTML = ((C.ads && C.ads.slots) || [])
+      .map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.label) + '</option>'; }).join('');
+  }
+
   function resetEditor() {
     state.editing = null;
     state.image = '';
@@ -456,6 +782,7 @@
     $('#fTitle').value = '';
     $('#fSub').value = '';
     $('#fCat').value = 'local';
+    if ($('#fRegion')) $('#fRegion').value = C.defaultRegion || 'gwangju';
     $('#fAuthor').value = '길성은';
     $('#fBody').value = '';
     $('#fImgUrl').value = '';
@@ -472,6 +799,7 @@
     $('#fTitle').value = a.title || '';
     $('#fSub').value = a.subtitle || '';
     $('#fCat').value = a.category || 'local';
+    if ($('#fRegion')) $('#fRegion').value = a.region || C.defaultRegion || 'gwangju';
     $('#fAuthor').value = a.author || '길성은';
     $('#fBody').value = a.body || '';
     $('#fImgUrl').value = /^https?:/.test(a.image || '') ? a.image : '';
@@ -535,6 +863,56 @@
     reader.readAsDataURL(file);
   }
 
+  /* ---------- 광고 화면 연결 ---------- */
+  $('#adImgDrop').addEventListener('click', function () { $('#adImgFile').click(); });
+  $('#adImgDrop').addEventListener('dragover', function (e) { e.preventDefault(); this.classList.add('over'); });
+  $('#adImgDrop').addEventListener('dragleave', function () { this.classList.remove('over'); });
+  $('#adImgDrop').addEventListener('drop', function (e) {
+    e.preventDefault(); this.classList.remove('over');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleAdFile(e.dataTransfer.files[0]);
+  });
+  $('#adImgFile').addEventListener('change', function () {
+    if (this.files && this.files[0]) handleAdFile(this.files[0]);
+    this.value = '';
+  });
+  $('#adImgUrl').addEventListener('change', function () {
+    var v = this.value.trim();
+    if (v) paintAdImage(v);
+  });
+  $('#adImgRemove').addEventListener('click', function () { $('#adImgUrl').value = ''; paintAdImage(null); });
+  $('#adActiveSw').addEventListener('change', function () { paintAdSwitch(this.checked); });
+  $('#adSaveBtn').addEventListener('click', persistAd);
+  $('#adNewBtn').addEventListener('click', resetAdEditor);
+  $('#adDelBtn').addEventListener('click', function () {
+    if (state.editingAd && state.editingAd.id) removeAd(state.editingAd);
+  });
+  $('#adRefresh').addEventListener('click', function () { B.toast('광고 목록을 새로 불러옵니다'); loadAds(); });
+  $('#adInqRefresh').addEventListener('click', function () { B.toast('광고 문의를 새로 불러옵니다'); loadAdInquiries(); });
+  $('#adInqFilter').addEventListener('change', renderAdInquiries);
+
+  function handleAdFile(file) {
+    if (!/^image\//.test(file.type)) { B.toast('사진 파일만 올릴 수 있습니다'); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var maxW = 1280, maxH = 1000;
+        var w = img.width, h = img.height;
+        var r = Math.min(1, maxW / w, maxH / h);
+        var cw = Math.round(w * r), ch = Math.round(h * r);
+        var cv = document.createElement('canvas');
+        cv.width = cw; cv.height = ch;
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(img, 0, 0, cw, ch);
+        paintAdImage(cv.toDataURL('image/jpeg', 0.82));
+        B.toast('광고 사진을 올렸습니다');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
   function collect(status) {
     var title = $('#fTitle').value.trim();
     if (!title) { B.toast('제목을 입력해 주세요'); $('#fTitle').focus(); return null; }
@@ -544,6 +922,7 @@
       title: title,
       subtitle: $('#fSub').value.trim(),
       category: $('#fCat').value,
+      region: ($('#fRegion') || {}).value || C.defaultRegion || 'gwangju',
       author: $('#fAuthor').value.trim() || '길성은',
       body: $('#fBody').value,
       image: state.image || '',

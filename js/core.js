@@ -35,6 +35,27 @@
     for (var i = 0; i < C.categories.length; i++) if (C.categories[i].key === key) return C.categories[i].label;
     return '기타';
   }
+  /* ---------------- 지역(Region) ---------------- */
+  var REGIONS = C.regions || [];
+  function regionLabel(key) {
+    for (var i = 0; i < REGIONS.length; i++) if (REGIONS[i].key === key) return REGIONS[i].label;
+    return '전국';
+  }
+  function regionEn(key) {
+    for (var i = 0; i < REGIONS.length; i++) if (REGIONS[i].key === key) return REGIONS[i].en || '';
+    return '';
+  }
+  function regionOf(a) { return (a && a.region) || C.defaultRegion || 'gwangju'; }
+  function regionMatches(a, filterKey) {
+    if (!filterKey || filterKey === 'all') return true;
+    var k = regionOf(a);
+    if (k === filterKey) return true;
+    for (var i = 0; i < REGIONS.length; i++) {
+      var r = REGIONS[i];
+      if (r.key === filterKey && r.match && r.match.indexOf(k) >= 0) return true;
+    }
+    return false;
+  }
   function strip(s, n) {
     var t = String(s || '').replace(/[#>*-]/g, ' ').replace(/\s+/g, ' ').trim();
     return t.length > n ? t.slice(0, n - 1) + '…' : t;
@@ -123,7 +144,32 @@
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch)
       }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
     },
-    tipRemove: function (id) { return dbDel('/tips/' + encodeURIComponent(id)); }
+    tipRemove: function (id) { return dbDel('/tips/' + encodeURIComponent(id)); },
+
+    /* -------- 광고 -------- */
+    ads: function () {
+      return dbGet('/ads').then(function (v) { return listOf(v); })
+        .catch(function (e) { api.lastError = e; return []; });
+    },
+    adSave: function (id, data) { return dbPut('/ads/' + encodeURIComponent(id), data); },
+    adRemove: function (id) { return dbDel('/ads/' + encodeURIComponent(id)); },
+
+    /* -------- 광고·제휴 문의 -------- */
+    adInquiries: function () {
+      return dbGet('/ad_inquiries').then(function (v) { return listOf(v); })
+        .catch(function (e) { api.lastError = e; return []; });
+    },
+    adInquiryPost: function (data) {
+      return fetch(DB + '/ad_inquiries.json', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+      }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    },
+    adInquiryPatch: function (id, patch) {
+      return fetch(DB + '/ad_inquiries/' + encodeURIComponent(id) + '.json', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch)
+      }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    },
+    adInquiryRemove: function (id) { return dbDel('/ad_inquiries/' + encodeURIComponent(id)); }
   };
 
   /* ---------------- article body renderer ---------------- */
@@ -165,6 +211,72 @@
   function thumbHTML(a, cls) {
     if (a.image) return '<div class="' + cls + '"><img src="' + esc(a.image) + '" alt="' + esc(a.title) + '" loading="lazy"></div>';
     return '<div class="' + cls + '"><div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#f4f0e8 0 12px,#f8f5ef 12px 24px);color:#c3bba9;font-family:var(--serif);font-size:12px;letter-spacing:.3em">THE BRIDGE</div></div>';
+  }
+
+  /* ---------------- 광고 자리 (신문 지면 감성) ---------------- */
+  function adSlotLabel(key) {
+    if (key === 'any') return '위치 미정';
+    var slots = (C.ads && C.ads.slots) || [];
+    for (var i = 0; i < slots.length; i++) if (slots[i].key === key) return slots[i].label;
+    return '광고';
+  }
+  function safeHref(u) {
+    u = String(u || '').trim();
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u) || /^mailto:/i.test(u)) return u;
+    if (u.charAt(0) === '/' || u.charAt(0) === '#') return u;
+    if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(u)) return 'https://' + u;
+    return '';
+  }
+  function adCardHTML(ad) {
+    var href = safeHref(ad.link);
+    var thumb = ad.image ? '<span class="ad-thumb"><img src="' + esc(ad.image) + '" alt="" loading="lazy"></span>' : '';
+    var copy = '<span class="ad-copy">' +
+      '<b class="ad-title">' + esc(ad.title || '') + '</b>' +
+      (ad.sub ? '<span class="ad-sub">' + esc(ad.sub) + '</span>' : '') +
+      (href ? '<span class="ad-cta">자세히 보기 <i>→</i></span>' : '') +
+      '</span>';
+    var body = '<span class="ad-body">' + thumb + copy + '</span>';
+    var inner = href
+      ? '<a class="ad-link" href="' + esc(href) + '"' + (href.charAt(0) === '#' || href.charAt(0) === '/' ? '' : ' target="_blank" rel="noopener sponsored"') + '>' + body + '</a>'
+      : '<div class="ad-link">' + body + '</div>';
+    return '<div class="ad-card">' +
+      '<div class="ad-bar"><span class="ad-label">AD · SPONSORED</span><span class="ad-slotk">' + esc(adSlotLabel(ad.slot)) + '</span></div>' +
+      inner + '</div>';
+  }
+  function adEmptyHTML(slot) {
+    return '<div class="ad-card ad-empty">' +
+      '<div class="ad-bar"><span class="ad-label">AD · SPONSORED</span><span class="ad-slotk">' + esc(adSlotLabel(slot)) + '</span></div>' +
+      '<div class="ad-empty-body">' +
+        '<b>광고·제휴 안내 <span class="ad-empty-en">Sponsored Space</span></b>' +
+        '<p>지역 상권·브랜드 광고를 기다립니다</p>' +
+        '<button class="ad-empty-btn" type="button" data-ad-open>광고·제휴 문의 <i>→</i></button>' +
+      '</div></div>';
+  }
+  function renderAds() {
+    var hosts = $$('[data-ad-slot]');
+    if (!hosts.length) return;
+    Promise.all([api.ads(), api.meta()]).then(function (res) {
+      var ads = (res[0] || []).filter(function (a) { return a && a.active !== false && a.slot; });
+      var meta = res[1] || {};
+      var showEmpty = (typeof meta.adPlaceholder === 'boolean')
+        ? meta.adPlaceholder
+        : !(C.ads && C.ads.showPlaceholder === false);
+      var bySlot = {};
+      ads.forEach(function (a) { (bySlot[a.slot] = bySlot[a.slot] || []).push(a); });
+      Object.keys(bySlot).forEach(function (k) {
+        bySlot[k].sort(function (x, y) {
+          return ((x.order || 0) - (y.order || 0)) || ((y.createdAt || 0) - (x.createdAt || 0));
+        });
+      });
+      hosts.forEach(function (host) {
+        var slot = host.getAttribute('data-ad-slot');
+        var list = bySlot[slot] || [];
+        if (!list.length && !showEmpty) { host.innerHTML = ''; host.hidden = true; return; }
+        host.hidden = false;
+        host.innerHTML = list.length ? list.map(adCardHTML).join('') : adEmptyHTML(slot);
+      });
+    }).catch(function (e) { console.warn('[bridge] ads failed', e); });
   }
 
   /* ---------------- legal documents ---------------- */
@@ -266,12 +378,46 @@
   function paintNav(activeKey) {
     var host = $('#navList');
     if (!host) return;
-    var q = location.search;
+    var params = new URLSearchParams(location.search);
+    var region = params.get('region');
+    if (region === 'all') region = '';
     host.innerHTML = C.categories.map(function (c) {
-      var href = c.key === 'all' ? 'index.html' : 'index.html?cat=' + c.key;
+      var u = new URLSearchParams();
+      if (c.key !== 'all') u.set('cat', c.key);
+      if (region) u.set('region', region);
+      var href = 'index.html' + (u.toString() ? '?' + u.toString() : '');
       var on = c.key === (activeKey || 'all') ? ' on' : '';
       return '<a class="' + on.trim() + '" href="' + href + '">' + c.label + '</a>';
     }).join('');
+  }
+
+  /* ---------------- 지역 필터 ---------------- */
+  function paintRegions(activeKey) {
+    var host = $('#regionList');
+    if (!host) return;
+    var params = new URLSearchParams(location.search);
+    var active = activeKey || params.get('region') || 'all';
+    var cat = params.get('cat'), q = params.get('q');
+    host.innerHTML = REGIONS.map(function (r) {
+      var u = new URLSearchParams();
+      if (r.key !== 'all') u.set('region', r.key);
+      if (cat && cat !== 'all') u.set('cat', cat);
+      if (q) u.set('q', q);
+      var href = 'index.html' + (u.toString() ? '?' + u.toString() : '');
+      var on = r.key === active ? ' on' : '';
+      return '<a class="' + on.trim() + '" href="' + href + '"' + (r.key === active ? ' aria-current="true"' : '') + '>' + esc(r.label) + '</a>';
+    }).join('');
+    paintRegionNote(active, cat);
+  }
+  function paintRegionNote(active, cat) {
+    var note = $('#regionNote');
+    if (!note) return;
+    if (!active || active === 'all') { note.hidden = true; note.innerHTML = ''; return; }
+    note.hidden = false;
+    note.innerHTML = '<span class="rn-k">' + esc(regionEn(active) || 'REGION') + '</span>' +
+      '<b>' + esc(regionLabel(active)) + '</b> 지역의 지면을 모아 봅니다.' +
+      (active === 'national' ? ' 전국 곳곳에서 기록한 이야기를 한자리에 모읍니다.'
+        : ' 창간과 함께 이 지역의 소식이 차례로 들어옵니다.');
   }
 
   /* ---------------- legal modal wiring ---------------- */
@@ -331,8 +477,10 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     paintChrome();
+    paintRegions();
     wireLegal();
     wireSearch();
+    renderAds();
     if (document.querySelector('footer')) {
       api.meta().then(function (m) { applyMetaChrome(m); }).catch(function () {});
     }
@@ -346,6 +494,13 @@
     fmtDateTime: fmtDateTime,
     todayKo: todayKo,
     catLabel: catLabel,
+    regionLabel: regionLabel,
+    regionEn: regionEn,
+    regionOf: regionOf,
+    regionMatches: regionMatches,
+    paintRegions: paintRegions,
+    adSlotLabel: adSlotLabel,
+    renderAds: renderAds,
     strip: strip,
     toast: toast,
     api: api,

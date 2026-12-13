@@ -18,7 +18,7 @@ window.BRIDGE = {
     editor:   '길성은',   // 편집인
     youth:    '길성은',   // 청소년보호책임자
     address:  '경기도 광주시 (상세 주소 추후 반영)',
-    email:    'jaginaya1@gmail.com',
+    email:    'admin@thebridgenews.kr',
     phone:    '',
     domain:   'thebridgenews.kr'
   },

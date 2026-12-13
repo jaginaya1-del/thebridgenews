@@ -1116,7 +1116,7 @@ a.ad-link:hover .ad-title{text-decoration:underline;text-underline-offset:3px;te
 
 @media (max-width:760px){
   .region-bar .wrap{gap:6px;min-height:38px}
-  .rb-k{font-size:7.5px;letter-spacing:.18em}
+  .rb-k{display:none}
   .rb-list a{padding:8px 8px;font-size:11.5px}
   .rb-ad{font-size:10.5px;padding:4px 8px}
   .region-note{padding:8px 18px;font-size:11.5px}
@@ -1133,4 +1133,11 @@ a.ad-link:hover .ad-title{text-decoration:underline;text-underline-offset:3px;te
   .ad-article .ad-body{gap:12px}
   .ad-article .ad-thumb{width:96px}
   .row3{grid-template-columns:1fr}
+}
+
+/* 좁은 화면: 관리자 탭이 넘칠 때 가로로 넘겨 보기 */
+@media (max-width:760px){
+  .tabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{flex:0 0 auto;white-space:nowrap;padding:11px 13px;font-size:12.5px}
 }

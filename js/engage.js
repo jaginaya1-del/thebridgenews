@@ -97,7 +97,7 @@
         '<div class="modal-body">' +
           '<div class="fund-kicker">Support The Bridge</div>' +
           '<h3 class="fund-title">「더 브릿지」의 취재를<br>커피 한 잔으로 응원해 주세요</h3>' +
-          '<p class="eng-lead">더 브릿지는 광고가 아니라 독자의 응원으로 지역의 이야기를 기록하는 <b>독립 지역 매체</b>입니다. 보내 주신 후원금은 취재를 다니는 발걸음과 사진·기록 장비, 홈페이지 운영에 쓰입니다.</p>' +
+          '<p class="eng-lead">더 브릿지는 독자의 응원과 관심으로 지역의 이야기를 기록하는 <b>독립 지역 매체</b>입니다. 보내 주신 후원금은 취재를 다니는 발걸음과 사진·기록 장비, 홈페이지 운영에 쓰입니다.</p>' +
           '<p class="eng-lead small">이 후원은 공익을 위한 모금이 아니라, 「더 브릿지」의 취재와 운영을 응원하는 후원입니다. 금액과 관계없이 마음을 담아 주시면 큰 힘이 됩니다.</p>' +
           '<div class="bank-box">' +
             '<div class="bk-main">' +

@@ -847,8 +847,12 @@
       return;
     }
     sel = sel.replace(/==/g, '');
-    ta.value = v.slice(0, s) + '==' + sel + '==' + v.slice(e);
-    ta.focus(); ta.setSelectionRange(s + 2, s + 2 + sel.length);
+    /* 여러 줄을 골랐으면 줄마다 따로 감싸서, 문단을 넘어도 형광펜이 그어진 채로 보이게 합니다 */
+    var wrapped = sel.split('\n').map(function (line) {
+      return line.trim() ? '==' + line + '==' : line;
+    }).join('\n');
+    ta.value = v.slice(0, s) + wrapped + v.slice(e);
+    ta.focus(); ta.setSelectionRange(s + 2, s + wrapped.length - 2);
     ta.dispatchEvent(new Event('input', { bubbles: true }));
     B.toast('형광펜을 그었습니다');
   }

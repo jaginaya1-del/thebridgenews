@@ -176,7 +176,10 @@
   /* 형광펜: 관리자가 본문에 ==문장== 으로 감싼 곳만 <mark>로 바꿉니다.
      반드시 esc()로 HTML을 무력화한 '뒤'에 적용해, 본문에 들어온 태그가 실행되지 않게 합니다. */
   function hl(s) {
-    return String(s || '').replace(/==([^=\n]+?)==/g, '<mark class="hl-mark">$1</mark>');
+    /* 문자 하나씩 보며 '==...==' 쌍만 찾습니다. 안쪽에 '=' 하나(예: 1+1=2)는 허용합니다.
+       문단을 넘어 미처 닫히지 않은 '=='은 글자 그대로 남지 않도록 지웁니다. */
+    var t = String(s || '').replace(/==((?:(?!==)[^\n])+?)==/g, '<mark class="hl-mark">$1</mark>');
+    return t.replace(/==/g, '');
   }
   function renderBody(body) {
     var lines = String(body || '').replace(/\r\n/g, '\n').split('\n');

@@ -815,6 +815,46 @@
 
   $('#newBtn').addEventListener('click', function () { resetEditor(); switchTab('edit'); });
 
+  /* ---------- 형광펜 강조 (==문장==) ---------- */
+  function toggleHighlight(ta) {
+    if (!ta) return;
+    var v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+    var sel = v.slice(s, e);
+
+    /* 감싸진 부분까지 통째로 골랐을 때 → 해제 */
+    if (sel.length > 4 && sel.slice(0, 2) === '==' && sel.slice(-2) === '==') {
+      var inner = sel.slice(2, -2);
+      ta.value = v.slice(0, s) + inner + v.slice(e);
+      ta.focus(); ta.setSelectionRange(s, s + inner.length);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      B.toast('형광펜을 지웠습니다');
+      return;
+    }
+    /* 선택한 문장 바깥에 이미 ==가 있을 때 → 해제 */
+    if (sel && v.slice(s - 2, s) === '==' && v.slice(e, e + 2) === '==') {
+      ta.value = v.slice(0, s - 2) + sel + v.slice(e + 2);
+      ta.focus(); ta.setSelectionRange(s - 2, s - 2 + sel.length);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      B.toast('형광펜을 지웠습니다');
+      return;
+    }
+    if (!sel) {
+      var ins = '강조할 문장';
+      ta.value = v.slice(0, s) + '==' + ins + '==' + v.slice(e);
+      ta.focus(); ta.setSelectionRange(s + 2, s + 2 + ins.length);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      B.toast('강조할 문장을 고쳐 쓰세요');
+      return;
+    }
+    sel = sel.replace(/==/g, '');
+    ta.value = v.slice(0, s) + '==' + sel + '==' + v.slice(e);
+    ta.focus(); ta.setSelectionRange(s + 2, s + 2 + sel.length);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    B.toast('형광펜을 그었습니다');
+  }
+  var hlBtn = $('#hlBtn');
+  if (hlBtn) hlBtn.addEventListener('click', function () { toggleHighlight($('#fBody')); });
+
   function paintImage(src) {
     var wrap = $('#imgPreview'), img = $('#imgPreviewImg');
     if (src) { img.src = src; wrap.style.display = 'block'; }

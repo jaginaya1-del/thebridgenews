@@ -57,7 +57,7 @@
     return false;
   }
   function strip(s, n) {
-    var t = String(s || '').replace(/[#>*-]/g, ' ').replace(/\s+/g, ' ').trim();
+    var t = String(s || '').replace(/[#>*-]/g, ' ').replace(/==/g, '').replace(/\s+/g, ' ').trim();
     return t.length > n ? t.slice(0, n - 1) + '…' : t;
   }
   function toast(msg) {
@@ -173,6 +173,11 @@
   };
 
   /* ---------------- article body renderer ---------------- */
+  /* 형광펜: 관리자가 본문에 ==문장== 으로 감싼 곳만 <mark>로 바꿉니다.
+     반드시 esc()로 HTML을 무력화한 '뒤'에 적용해, 본문에 들어온 태그가 실행되지 않게 합니다. */
+  function hl(s) {
+    return String(s || '').replace(/==([^=\n]+?)==/g, '<mark class="hl-mark">$1</mark>');
+  }
   function renderBody(body) {
     var lines = String(body || '').replace(/\r\n/g, '\n').split('\n');
     var out = [], buf = [], list = null, quote = [];
@@ -191,17 +196,17 @@
     lines.forEach(function (raw) {
       var line = raw.replace(/\s+$/, '');
       if (!line.trim()) { flushAll(); return; }
-      if (/^###\s+/.test(line)) { flushAll(); out.push('<h3>' + esc(line.replace(/^###\s+/, '')) + '</h3>'); return; }
-      if (/^##\s+/.test(line)) { flushAll(); out.push('<h2>' + esc(line.replace(/^##\s+/, '')) + '</h2>'); return; }
-      if (/^>\s?/.test(line)) { flushP(); flushList(); quote.push(esc(line.replace(/^>\s?/, ''))); return; }
+      if (/^###\s+/.test(line)) { flushAll(); out.push('<h3>' + hl(esc(line.replace(/^###\s+/, ''))) + '</h3>'); return; }
+      if (/^##\s+/.test(line)) { flushAll(); out.push('<h2>' + hl(esc(line.replace(/^##\s+/, ''))) + '</h2>'); return; }
+      if (/^>\s?/.test(line)) { flushP(); flushList(); quote.push(hl(esc(line.replace(/^>\s?/, '')))); return; }
       if (/^-\s+/.test(line)) {
         flushP(); flushQuote();
         if (!list) list = [];
-        list.push(esc(line.replace(/^-\s+/, '')));
+        list.push(hl(esc(line.replace(/^-\s+/, ''))));
         return;
       }
       flushList(); flushQuote();
-      buf.push(esc(line));
+      buf.push(hl(esc(line)));
     });
     flushAll();
     return out.join('\n');
@@ -502,6 +507,7 @@
     adSlotLabel: adSlotLabel,
     renderAds: renderAds,
     strip: strip,
+    hl: hl,
     toast: toast,
     api: api,
     renderBody: renderBody,

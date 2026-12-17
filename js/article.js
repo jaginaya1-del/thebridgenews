@@ -53,6 +53,8 @@
     var prev = idx > 0 ? siblings[idx - 1] : null;
     var next = idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null;
 
+    var readMin = Math.max(1, Math.round(B.strip(a.body || '', 100000).length / 500));
+
     var h = '<article>' +
       '<header class="article-head">' +
         '<div class="a-cat">' + esc(CAT_EN[a.category] || 'The Bridge') + ' · ' + esc(B.catLabel(a.category)) +
@@ -65,7 +67,18 @@
           '<span class="num">' + esc(B.fmtDateTime(a.createdAt)) + '</span>' +
           (a.status !== 'published' ? '<span class="sep"></span><span class="badge now">임시저장</span>' : '') +
         '</div>' +
-      '</header>';
+      '</header>' +
+      /* 본문 도구 모음 — 본문 듣기 · 공유 · 인쇄 */
+      '<div class="a-tools" id="artTools">' +
+        '<span class="at-k">Article · 약 ' + readMin + '분</span>' +
+        '<div class="at-r">' +
+          '<button class="at-btn" type="button" id="ttsToggle" aria-expanded="false" aria-controls="ttsPanel">' +
+            '<span class="at-ico" aria-hidden="true">🔊</span><span class="at-tx">본문 듣기</span>' +
+          '</button>' +
+          '<button class="at-ic" type="button" id="artShare" aria-label="기사 공유">공유</button>' +
+          '<button class="at-ic" type="button" id="artPrint" aria-label="인쇄">인쇄</button>' +
+        '</div>' +
+      '</div>';
 
     if (a.image) {
       h += '<figure class="article-hero"><img src="' + esc(a.image) + '" alt="' + esc(a.title) + '">' +
@@ -93,6 +106,18 @@
     h += '</article>';
 
     $('#artMain').innerHTML = h;
+
+    var sh = $('#artShare');
+    if (sh) sh.addEventListener('click', function () {
+      var url = location.origin + location.pathname + '?id=' + encodeURIComponent(a.id);
+      if (navigator.share) { navigator.share({ title: a.title, url: url }).catch(function () {}); return; }
+      navigator.clipboard.writeText(url).then(function () { B.toast('기사 주소를 복사했습니다'); },
+        function () { B.toast('복사가 안 되면 주소창의 주소를 복사해 주세요'); });
+    });
+    var pr = $('#artPrint');
+    if (pr) pr.addEventListener('click', function () { window.print(); });
+
+    if (window.BridgeTTS && window.BridgeTTS.mount) window.BridgeTTS.mount();
 
     var cl = $('#copyLink');
     if (cl) cl.addEventListener('click', function () {

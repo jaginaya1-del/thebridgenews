@@ -362,10 +362,16 @@
     return el;
   }
 
+  function applyRate(el) {
+    if (!el) return;
+    try { el.defaultPlaybackRate = st.rate; el.playbackRate = st.rate; } catch (e) {}
+  }
+
   function onMeta() {
     var el = st.el;
     if (!el) return;
     st.dur = el.duration || 0;
+    applyRate(el);   /* 파일을 바꿔 실을 때 재생 속도가 기본값으로 돌아가므로 다시 적용 */
     if (st.pendingRatio >= 0 && st.dur) {
       var t = st.pendingRatio * st.dur;
       try { el.currentTime = Math.max(0, Math.min(t, st.dur - 0.25)); } catch (e) {}
@@ -421,7 +427,6 @@
     if (!url) { notice('이 기사에는 아직 AI 음성이 연결되지 않았습니다.'); return; }
     if (!st.blocks.length) measureBlocks();
     st.list = [];
-    el.playbackRate = st.rate;
     if (el.getAttribute('src') !== url) {
       st.pendingRatio = -1;
       st.dur = 0;
@@ -432,6 +437,7 @@
         try { el.currentTime = 0; } catch (e) {}
       }
     }
+    applyRate(el);
     if (els.notice) { els.notice.hidden = true; els.notice.textContent = ''; }
     st.playing = true; st.paused = false;
     paint();
@@ -489,8 +495,8 @@
       st.autoResume = wasPlaying;
       st.switching = true;
       el.src = st.audio[key];
-      el.playbackRate = st.rate;
       try { el.load(); } catch (e) {}
+      applyRate(el);
       if (!wasPlaying) { st.playing = false; st.paused = false; st.autoResume = false; st.pendingRatio = -1; }
     }
     paint();
@@ -643,7 +649,7 @@
         r.addEventListener('change', function () {
           st.rate = parseFloat(this.value) || 1;
           if (st.mode === 'ai') {
-            if (st.el) st.el.playbackRate = st.rate;   /* 재생 중이면 즉시 반영 */
+            applyRate(st.el);   /* 재생 중이면 즉시 반영 */
             B.toast('말하기 속도 ' + st.rate + '배');
           } else if (st.playing) {
             restart();

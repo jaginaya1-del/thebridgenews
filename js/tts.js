@@ -728,6 +728,19 @@
     mount: mount,
     stop: function () {
       if (st.mode === 'ai') stopAI(); else stop();
+    },
+    /* 화면 확인용 상태(재생 위치·속도·목소리) — 기사 내용은 담지 않습니다. */
+    status: function () {
+      return {
+        mode: st.mode,
+        voice: st.voiceKey,
+        playing: st.playing,
+        paused: st.paused,
+        rate: st.el ? st.el.playbackRate : st.rate,
+        time: st.el ? Math.round((st.el.currentTime || 0) * 10) / 10 : 0,
+        duration: Math.round(st.dur * 10) / 10,
+        src: st.el ? (st.el.getAttribute('src') || '') : ''
+      };
     }
   };
 })();

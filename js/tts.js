@@ -270,11 +270,15 @@
     if (!st.list.length) { notice('읽을 본문을 찾지 못했습니다.'); return; }
     if (!st.voice) { var ko = koVoices(); if (ko.length) st.voice = ko[0]; }
     st.gen++;
-    try { synth.cancel(); } catch (e) {}
+    var wasSpeaking = false;
+    try { wasSpeaking = !!(synth.speaking || synth.pending); synth.cancel(); } catch (e) {}
     st.i = 0; st.playing = true; st.paused = false;
     paint();
     if (els.notice && !els.notice.textContent) els.notice.hidden = true;
-    setTimeout(function () { play(0); }, 80);
+    /* 아이폰·아이패드는 '누른 직후'에 말해야 소리를 내 주므로, 바로 시작합니다.
+       반면 크롬은 읽던 것을 끊은 직후 바로 말하면 무시할 때가 있어 잠깐 쉬었다 시작합니다. */
+    if (wasSpeaking) setTimeout(function () { play(0); }, 120);
+    else play(0);
   }
   function togglePause() {
     if (!st.playing) return;

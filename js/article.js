@@ -117,7 +117,11 @@
     var pr = $('#artPrint');
     if (pr) pr.addEventListener('click', function () { window.print(); });
 
-    if (window.BridgeTTS && window.BridgeTTS.mount) window.BridgeTTS.mount();
+    if (window.BridgeTTS && window.BridgeTTS.mount) window.BridgeTTS.mount({
+      audioFemaleUrl: a.audioFemaleUrl || '',
+      audioMaleUrl: a.audioMaleUrl || '',
+      title: a.title
+    });
 
     var cl = $('#copyLink');
     if (cl) cl.addEventListener('click', function () {

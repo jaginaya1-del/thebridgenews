@@ -787,6 +787,9 @@
     $('#fBody').value = '';
     $('#fImgUrl').value = '';
     $('#fImgCap').value = '';
+    $('#fAudioF').value = '';
+    $('#fAudioM').value = '';
+    paintAudioState();
     $('#editStatus').style.display = 'none';
     $('#delBtn').style.display = 'none';
     paintImage(null);
@@ -804,6 +807,9 @@
     $('#fBody').value = a.body || '';
     $('#fImgUrl').value = /^https?:/.test(a.image || '') ? a.image : '';
     $('#fImgCap').value = a.imageCaption || '';
+    $('#fAudioF').value = a.audioFemaleUrl || '';
+    $('#fAudioM').value = a.audioMaleUrl || '';
+    paintAudioState();
     var st = $('#editStatus');
     st.style.display = '';
     st.className = 'badge ' + (a.status === 'published' ? 'pub' : 'draft');
@@ -858,6 +864,25 @@
   }
   var hlBtn = $('#hlBtn');
   if (hlBtn) hlBtn.addEventListener('click', function () { toggleHighlight($('#fBody')); });
+
+  /* ---------- AI 음성 연결 상태 ---------- */
+  function paintAudioState() {
+    var box = $('#aiAudioState');
+    if (!box) return;
+    var f = ($('#fAudioF').value || '').trim();
+    var m = ($('#fAudioM').value || '').trim();
+    var parts = [];
+    if (f) parts.push('여성');
+    if (m) parts.push('남성');
+    box.className = 'aa-state' + (parts.length ? ' on' : '');
+    box.textContent = parts.length
+      ? 'AI 음성 연결됨 · ' + parts.join(' · ') + (parts.length === 2 ? ' (독자가 목소리를 골라 들을 수 있습니다)' : ' (한 목소리만 연결됨)')
+      : 'AI 음성 연결 안 됨 — 지금은 기기 내장 음성으로 읽습니다';
+  }
+  ['#fAudioF', '#fAudioM'].forEach(function (sel) {
+    var n = $(sel);
+    if (n) n.addEventListener('input', paintAudioState);
+  });
 
   function paintImage(src) {
     var wrap = $('#imgPreview'), img = $('#imgPreviewImg');
@@ -971,6 +996,8 @@
       body: $('#fBody').value,
       image: state.image || '',
       imageCaption: $('#fImgCap').value.trim(),
+      audioFemaleUrl: ($('#fAudioF').value || '').trim(),
+      audioMaleUrl: ($('#fAudioM').value || '').trim(),
       status: status,
       createdAt: cur.createdAt || now,
       updatedAt: now

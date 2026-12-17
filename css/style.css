@@ -1243,6 +1243,16 @@ a.ad-link:hover .ad-title{text-decoration:underline;text-underline-offset:3px;te
 .tts-stop[hidden]{display:none}
 .tts-foot{margin:12px 0 0;font-size:10px;line-height:1.7;color:var(--faint)}
 
+/* AI 음성 모드 표시 · 시간 */
+.tts-ai{
+  margin-left:auto;margin-right:6px;
+  font-family:var(--display);font-size:8px;letter-spacing:.13em;text-transform:uppercase;
+  color:#7C5F31;background:#F7F0DE;border:1px solid #E7D8B4;padding:3px 7px;white-space:nowrap;
+}
+.tts-pill.is-off span{opacity:.42;text-decoration:line-through}
+.tts-time{font-family:var(--display);font-size:9.5px;letter-spacing:.06em;color:var(--faint);white-space:nowrap}
+.tts-mini .tm-p.is-time{font-size:10px;letter-spacing:.05em}
+
 /* 듣는 중인 문단 표시 */
 .article-body .tts-on{
   background:rgba(139,115,85,.075);
@@ -1285,6 +1295,15 @@ a.ad-link:hover .ad-title{text-decoration:underline;text-underline-offset:3px;te
   background:var(--paper-deep);border:1px solid var(--line-soft);padding:1px 4px;
 }
 .ed-tip .hl-mark{font-size:11.5px;font-style:normal}
+
+/* 관리자 — AI 본문 듣기 음성 연결 */
+.ai-audio{background:var(--paper);border:1px solid var(--line-soft);padding:14px 15px 13px}
+.aa-state{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.aa-state::before{content:'';width:7px;height:7px;border-radius:50%;background:#C9C2B2}
+.aa-state.on{color:#4E6B4A}
+.aa-state.on::before{background:#6E8F63}
+.aa-tip{margin:12px 0 0;font-size:11.5px;line-height:1.75;color:var(--muted)}
+.aa-tip b{color:var(--ink-2)}
 
 @media (max-width:700px){
   .a-tools{margin-top:14px;gap:8px}

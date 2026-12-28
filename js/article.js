@@ -85,8 +85,21 @@
         '<figcaption>' + (a.imageCaption ? esc(a.imageCaption) : 'ⓒ 더 브릿지') + '</figcaption></figure>';
     }
 
-    h += '<div class="article-body">' + B.renderBody(a.body) + '</div>' +
-      '<div class="article-foot"><span>THE BRIDGE · 사람과 지역, 세상을 잇는 미디어</span><span>무단 전재 및 재배포 금지</span></div>' +
+    h += '<div class="article-body">' + B.renderBody(a.body) + '</div>';
+
+    /* 기자단이 사진을 여러 장 보낸 기사 — 대표 이미지(첫 장) 뒤에 나머지 사진을 이어 붙입니다. */
+    if (Array.isArray(a.images) && a.images.length) {
+      var extra = a.images.map(function (p, i) {
+        var src = typeof p === 'string' ? p : (p && p.src) || '';
+        var cap = typeof p === 'string' ? '' : (p && p.caption) || '';
+        if (!src) return '';
+        return '<figure><img src="' + esc(src) + '" alt="' + esc(a.title) + ' 사진 ' + (i + 2) + '" loading="lazy">' +
+          '<figcaption>' + (cap ? esc(cap) : 'ⓒ 더 브릿지') + '</figcaption></figure>';
+      }).join('');
+      if (extra) h += '<div class="article-gallery">' + extra + '</div>';
+    }
+
+    h += '<div class="article-foot"><span>THE BRIDGE · 사람과 지역, 세상을 잇는 미디어</span><span>무단 전재 및 재배포 금지</span></div>' +
       '<div style="display:flex;gap:8px;margin-top:24px;flex-wrap:wrap">' +
         '<button class="icon-btn" id="copyLink">기사 링크 복사</button>' +
         '<button class="icon-btn" type="button" data-tip-open>기사제보</button>' +

@@ -146,6 +146,24 @@
     },
     tipRemove: function (id) { return dbDel('/tips/' + encodeURIComponent(id)); },
 
+    /* -------- 기자단 송고 (/submissions) -------- */
+    submissions: function () {
+      return dbGet('/submissions').then(function (v) { api.lastError = null; return listOf(v); })
+        .catch(function (e) { api.lastError = e; return []; });
+    },
+    submission: function (id) {
+      return dbGet('/submissions/' + encodeURIComponent(id)).then(function (s) {
+        return s ? Object.assign({ id: id }, s) : null;
+      });
+    },
+    submissionSave: function (id, data) { return dbPut('/submissions/' + encodeURIComponent(id), data); },
+    submissionPatch: function (id, patch) {
+      return fetch(DB + '/submissions/' + encodeURIComponent(id) + '.json', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch)
+      }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    },
+    submissionRemove: function (id) { return dbDel('/submissions/' + encodeURIComponent(id)); },
+
     /* -------- 광고 -------- */
     ads: function () {
       return dbGet('/ads').then(function (v) { return listOf(v); })

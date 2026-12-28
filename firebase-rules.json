@@ -1,0 +1,258 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "meta": {
+      ".read": true,
+      ".write": true,
+      "siteOpen": {
+        ".validate": "newData.isBoolean()"
+      },
+      "adPlaceholder": {
+        ".validate": "newData.isBoolean()"
+      },
+      "regNo": {
+        ".validate": "newData.isString() && newData.val().length <= 60"
+      },
+      "regDate": {
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "address": {
+        ".validate": "newData.isString() && newData.val().length <= 200"
+      },
+      "phone": {
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "email": {
+        ".validate": "newData.isString() && newData.val().length <= 120"
+      },
+      "pwHash": {
+        ".validate": "newData.isString() && newData.val().length <= 128"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "articles": {
+      ".read": true,
+      ".write": true,
+      "$articleId": {
+        ".validate": "newData.hasChildren(['title','body','status','createdAt','updatedAt']) && newData.child('title').isString() && newData.child('title').val().length > 0 && newData.child('title').val().length <= 200 && newData.child('body').isString() && newData.child('body').val().length <= 80000 && (newData.child('status').val() === 'draft' || newData.child('status').val() === 'published') && newData.child('createdAt').isNumber() && newData.child('updatedAt').isNumber()",
+        "subtitle": {
+          ".validate": "newData.isString() && newData.val().length <= 400"
+        },
+        "category": {
+          ".validate": "newData.isString() && (newData.val() === 'local' || newData.val() === 'economy' || newData.val() === 'culture' || newData.val() === 'people' || newData.val() === 'opinion')"
+        },
+        "region": {
+          ".validate": "newData.isString() && (newData.val() === 'national' || newData.val() === 'gwangju' || newData.val() === 'sudogwon' || newData.val() === 'chunggang' || newData.val() === 'yeongnam' || newData.val() === 'honamjeju')"
+        },
+        "author": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "image": {
+          ".validate": "newData.isString() && newData.val().length <= 700000"
+        },
+        "imageCaption": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "audioFemaleUrl": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "audioMaleUrl": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "publishedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "sourceSubmissionId": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "images": {
+          "$idx": {
+            ".validate": "newData.hasChildren(['src']) && newData.child('src').isString() && newData.child('src').val().length > 0 && newData.child('src').val().length <= 700000 && (!newData.child('caption').exists() || (newData.child('caption').isString() && newData.child('caption').val().length <= 300))"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "ads": {
+      ".read": true,
+      ".write": true,
+      "$adId": {
+        ".validate": "newData.hasChildren(['title','slot','createdAt','updatedAt']) && newData.child('title').isString() && newData.child('title').val().length > 0 && newData.child('title').val().length <= 120 && newData.child('slot').isString() && (newData.child('slot').val() === 'sidebar' || newData.child('slot').val() === 'mid_strip' || newData.child('slot').val() === 'article_bottom' || newData.child('slot').val() === 'any') && newData.child('createdAt').isNumber() && newData.child('updatedAt').isNumber()",
+        "sub": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "image": {
+          ".validate": "newData.isString() && newData.val().length <= 700000"
+        },
+        "link": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "order": {
+          ".validate": "newData.isNumber()"
+        },
+        "active": {
+          ".validate": "newData.isBoolean()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "submissions": {
+      ".read": true,
+      "$sid": {
+        ".write": "!data.exists() ? (newData.hasChildren(['title','body','author','category','region','status','createdAt','submittedAt','updatedAt']) && newData.child('status').val() === 'pending') : ((data.child('status').val() !== 'published' && data.child('status').val() !== 'approved') ? ((!newData.exists() || (newData.child('status').val() === 'pending' || newData.child('status').val() === 'revision_requested' || (newData.child('status').val() === 'published'     && newData.child('publishedArticleId').isString() && newData.child('publishedArticleId').val().length > 0     && newData.child('lockedAt').isNumber()     && newData.child('lockedBy').val() === 'desk')))) : (newData.exists() && newData.child('status').val() === data.child('status').val() && newData.child('title').val() === data.child('title').val() && newData.child('subtitle').val() === data.child('subtitle').val() && newData.child('body').val() === data.child('body').val() && newData.child('author').val() === data.child('author').val() && newData.child('contact').val() === data.child('contact').val() && newData.child('category').val() === data.child('category').val() && newData.child('region').val() === data.child('region').val() && newData.child('publishedArticleId').val() === data.child('publishedArticleId').val() && newData.child('lockedAt').val() === data.child('lockedAt').val() && newData.child('lockedBy').val() === data.child('lockedBy').val()))",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+        },
+        "subtitle": {
+          ".validate": "newData.isString() && newData.val().length <= 400"
+        },
+        "category": {
+          ".validate": "newData.isString() && (newData.val() === 'local' || newData.val() === 'economy' || newData.val() === 'culture' || newData.val() === 'people' || newData.val() === 'opinion')"
+        },
+        "region": {
+          ".validate": "newData.isString() && (newData.val() === 'national' || newData.val() === 'gwangju' || newData.val() === 'sudogwon' || newData.val() === 'chunggang' || newData.val() === 'yeongnam' || newData.val() === 'honamjeju')"
+        },
+        "author": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "contact": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "body": {
+          ".validate": "newData.isString() && newData.val().length <= 80000"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === 'pending' || newData.val() === 'revision_requested' || newData.val() === 'approved' || newData.val() === 'published')"
+        },
+        "deskNote": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "deskNoteAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "editRequestNote": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "editRequestAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "editRequestPending": {
+          ".validate": "newData.isBoolean()"
+        },
+        "editRequestResolvedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "editRequestReply": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "publishedArticleId": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "lockedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "lockedBy": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "submittedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "images": {
+          "$idx": {
+            ".validate": "newData.hasChildren(['src']) && newData.child('src').isString() && newData.child('src').val().length > 0 && newData.child('src').val().length <= 700000 && (!newData.child('caption').exists() || (newData.child('caption').isString() && newData.child('caption').val().length <= 300))"
+          }
+        },
+        "history": {
+          "$idx": {
+            ".validate": "newData.hasChildren(['at','action']) && newData.child('at').isNumber() && newData.child('action').isString() && newData.child('action').val().length <= 30 && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 1000))",
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "tips": {
+      ".read": true,
+      "$tipId": {
+        ".write": "!data.exists() ? (newData.hasChildren(['name','title','message','status','createdAt']) && newData.child('status').val() === 'new') : (!newData.exists() || (newData.child('name').val() === data.child('name').val() && newData.child('contact').val() === data.child('contact').val() && newData.child('title').val() === data.child('title').val() && newData.child('message').val() === data.child('message').val() && newData.child('type').val() === data.child('type').val() && newData.child('region').val() === data.child('region').val() && (newData.child('status').val() === 'new' || newData.child('status').val() === 'checked' || newData.child('status').val() === 'article')))",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "contact": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "message": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 3000"
+        },
+        "type": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "region": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === 'new' || newData.val() === 'checked' || newData.val() === 'article')"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "page": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "ad_inquiries": {
+      ".read": true,
+      "$inqId": {
+        ".write": "!data.exists() ? (newData.hasChildren(['name','contact','message','status','createdAt']) && newData.child('status').val() === 'new') : (!newData.exists() || (newData.child('name').val() === data.child('name').val() && newData.child('contact').val() === data.child('contact').val() && newData.child('slot').val() === data.child('slot').val() && newData.child('message').val() === data.child('message').val() && (newData.child('status').val() === 'new' || newData.child('status').val() === 'checked' || newData.child('status').val() === 'done')))",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "contact": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "slot": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "message": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2000"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === 'new' || newData.val() === 'checked' || newData.val() === 'done')"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "page": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

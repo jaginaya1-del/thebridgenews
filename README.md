@@ -3,8 +3,9 @@
 사람과 지역, 세상을 잇는 미디어 — 지역 인터넷신문 홈페이지.
 
 - 미리보기: <https://jaginaya1-del.github.io/thebridgenews/>
-- 기사 관리자: <https://jaginaya1-del.github.io/thebridgenews/admin.html>
-- 도메인(연결 예정): <https://thebridgenews.kr>
+- 기사 관리자(데스크): <https://jaginaya1-del.github.io/thebridgenews/admin.html>
+- 기자단 송고: <https://jaginaya1-del.github.io/thebridgenews/reporter.html>
+- 도메인: <https://thebridgenews.kr>
 
 ## 구조
 
@@ -12,7 +13,8 @@
 |---|---|
 | `index.html` | 홈 (제호·네비게이션·톱 헤드라인·주요 소식·최신 기사) |
 | `article.html` | 기사 읽기 화면 `?id=기사ID` |
-| `admin.html` | 기사 관리자 (비밀번호 보호) |
+| `admin.html` | 기사 관리자 (비밀번호 보호) · `[송고 대기함]` 탭 포함 |
+| `reporter.html` | 기자단 송고 페이지 (글·사진 보내기, 내 송고 현황, 수정 요청) |
 | `css/style.css` | 전체 디자인 (종이신문·에디토리얼 톤) |
 | `assets/img/` | 지면 예시 이미지 (창간 준비용 편집 예시) |
 | `js/config.js` | 제호·발행인·연락처 등 사이트 설정 |
@@ -20,8 +22,10 @@
 | `js/home.js` | 홈 화면 렌더링 |
 | `js/article.js` | 기사 화면 렌더링 (상단 도구 모음: 본문 듣기 · 공유 · 인쇄) |
 | `js/tts.js` | 본문 듣기 — 브라우저 내장 음성(speechSynthesis, ko-KR)으로 제목·부제·본문 읽기 |
-| `js/admin.js` | 관리자 화면 (기사 작성·수정·삭제, 사진 압축 업로드, 설정, 기사제보 관리, 광고·제휴 문의 관리) |
+| `js/admin.js` | 관리자 화면 (기사 작성·수정·삭제, 사진 압축 업로드, 설정, 기사제보 관리, 광고·제휴 문의 관리, 송고 대기함) |
+| `js/reporter.js` | 기자단 송고 화면 (사진 자동 축소, 내 송고 현황, 편집 잠금·수정 요청) |
 | `js/engage.js` | 기사제보 · 후원하기 · 광고·제휴 문의 모달 (누구나 로그인 없이 이용) |
+| `firebase-rules.json` | Realtime Database 보안 규칙 (설명은 `firebase-rules.README.md`) |
 
 ## 본문 듣기 · 형광펜
 
@@ -30,13 +34,30 @@
 
 ## 기사 저장 위치
 
-Firebase Realtime Database `heung-office-default-rtdb`의 하위 경로를 사용합니다.
+더 브릿지 전용 Firebase 프로젝트 **`thebridge-news`** (무료 Spark 요금제, 싱가포르 리전)의
+Realtime Database 루트를 그대로 씁니다. 설정은 `js/config.js`의 `firebase`·`db`에 있습니다.
+(예전 `heung-office` 데이터베이스는 더 이상 쓰지 않습니다.)
 
-- `/thebridgenews/articles/{기사ID}` — 기사 본문
-- `/thebridgenews/meta` — 사이트 공개 여부, 관리자 비밀번호 해시, 등록 정보
-- `/thebridgenews/tips/{제보ID}` — 독자가 보낸 기사제보 (관리자 화면 ‘기사제보’ 탭에서 상태 변경·삭제)
-- `/thebridgenews/ads/{광고ID}` — 지면 광고 (`title`, `sub`, `image`, `link`, `slot`, `order`, `active`)
-- `/thebridgenews/ad_inquiries/{문의ID}` — 광고·제휴 문의 (관리자 화면 ‘광고 관리’ 탭)
+- `/articles/{기사ID}` — 기사 본문
+- `/meta` — 사이트 공개 여부(`siteOpen`), 관리자 비밀번호 해시, 등록 정보
+- `/submissions/{송고ID}` — 기자단이 보낸 송고 글 (`reporter.html` → 관리자 `[송고 대기함]`)
+- `/tips/{제보ID}` — 독자가 보낸 기사제보 (관리자 화면 ‘기사제보’ 탭에서 상태 변경·삭제)
+- `/ads/{광고ID}` — 지면 광고 (`title`, `sub`, `image`, `link`, `slot`, `order`, `active`)
+- `/ad_inquiries/{문의ID}` — 광고·제휴 문의 (관리자 화면 ‘광고 관리’ 탭)
+
+보안 규칙은 `firebase-rules.json`에 있고, **Firebase 콘솔에서 게시해야** 읽기·쓰기가 됩니다.
+(= 잠금 모드로 만든 새 프로젝트라 게시 전에는 모든 요청이 거절됩니다.) 게시 방법과 경로별
+설명은 [`firebase-rules.README.md`](firebase-rules.README.md)를 보세요.
+
+## 기자단 송고 · 데스크 승인 · 발행 기사 편집 잠금
+
+1. **송고 (`reporter.html`)**: 기자명(필수)·제목·카테고리·지역·요약·본문(`==형광펜==`, `##` 소제목, `>` 인용, `-` 목록)을 쓰고 사진을 올립니다. 사진은 브라우저에서 **가로 1000px·JPEG 품질 0.72**로 바로 줄여(최대 6장) 저장합니다. `송고하기`를 누르면 `/submissions`에 `status: "pending"`으로 들어갑니다. 기자명은 `localStorage`에 기억됩니다.
+2. **내 송고 현황**: 기자명으로 거른 목록에서 상태 배지(승인 대기·수정 요청·발행 완료)와 데스크 메모를 봅니다.
+   - `pending` · `revision_requested` → **불러와 수정**(고쳐서 다시 송고 → 다시 `pending`) · **삭제**
+   - `approved` · `published` → **잠금** (수정·덮어쓰기·삭제 불가, 화면과 로직·규칙에서 모두 막음). 대신 **수정 요청 남기기** → `editRequestNote`·`editRequestAt`·`editRequestPending: true`만 기록하고 발행 기사는 건드리지 않습니다.
+3. **데스크 (`admin.html` → `[송고 대기함]`)**: 탭 배지에 승인 대기 + 기사 수정 요청 건수가 뜹니다. 송고 글을 확인·수정(형광펜·미리보기·사진 확인)한 뒤 **승인·발행**하면 `/articles`에 `status: "published"` 기사로 저장되고 송고 글은 `status: "published"`, `publishedArticleId`, `lockedAt`, `lockedBy: "desk"`로 잠깁니다. **수정 요청**은 메모(`deskNote`)를 적어 `revision_requested`로 되돌립니다. 기자가 남긴 수정 요청은 ‘발행 기사 수정 요청’에서 기사를 직접 고치고 **처리 완료**로 닫습니다.
+4. 승인·발행은 `siteOpen`(창간 준비 중)을 바꾸지 않습니다. 등록 전에는 홈에 나타나지 않습니다.
+5. 여러 장의 사진은 첫 장이 대표 이미지(`image`), 나머지는 기사 하단(`images`)에 이어 붙습니다.
 
 ## 지역(Region) 플랫폼 구조
 
@@ -61,7 +82,7 @@ Firebase Realtime Database `heung-office-default-rtdb`의 하위 경로를 사�
 ## 기사제보 · 후원하기
 
 - 홈·기사 화면 상단 네비게이션과 하단 푸터에 `기사제보` · `후원하기` 버튼이 있습니다. `index.html#tip`, `index.html#support`로 바로 열 수도 있습니다.
-- **기사제보**: 이름(닉네임)·연락처(선택)·제목·내용을 적어 보내면 `/thebridgenews/tips`에 `status: "new"`로 저장됩니다. 관리자 화면의 ‘기사제보’ 탭에서 새 제보/확인함/기사화로 상태를 바꾸고, 답장(메일)·삭제할 수 있습니다.
+- **기사제보**: 이름(닉네임)·연락처(선택)·제목·내용을 적어 보내면 `/tips`에 `status: "new"`로 저장됩니다. 관리자 화면의 ‘기사제보’ 탭에서 새 제보/확인함/기사화로 상태를 바꾸고, 답장(메일)·삭제할 수 있습니다.
 - **후원하기**: 공익 모금이 아니라 「더 브릿지」 취재·운영을 응원하는 후원임을 밝히고, 우리은행 1002-632-219308(예금주 길성은) 계좌와 ‘계좌번호 복사’ 버튼을 보여 줍니다.
 
 ## 디자인
@@ -81,6 +102,7 @@ Firebase Realtime Database `heung-office-default-rtdb`의 하위 경로를 사�
 3. 등록증이 나오면 관리자 → 설정에서 등록번호·등록일·발행소 주소를 입력하면 하단 표기에 바로 반영됩니다.
 4. 도메인 연결 시 이 저장소 루트에 `CNAME` 파일(`thebridgenews.kr`)을 추가하고, 가비아 DNS에 GitHub Pages 주소를 설정합니다.
 5. 관리자 로그인은 https(보안 접속)에서 `crypto.subtle`을 쓰고, http로 열었을 때는 같은 값의 순수 JS SHA-256으로 계산합니다. 두 경우 모두 같은 비밀번호로 들어갑니다.
+6. 새 Firebase 프로젝트(`thebridge-news`)는 **`firebase-rules.json`을 콘솔에 게시하기 전까지 잠겨 있습니다.** 게시 후에 기사·광고·제보·송고가 정상 동작합니다. 정적 파일을 고치면 `?v=` 버전을 올려 캐시를 갱신해 주세요.
 
 ## 법적 표기
 

@@ -33,8 +33,9 @@ import urllib.parse
 import urllib.request
 
 # ---------------------------------------------------------------- 설정
-DB_BASE = "https://heung-office-default-rtdb.firebaseio.com"
-DB_ROOT = "/thebridgenews"
+# 더 브릿지 전용 Firebase 프로젝트 (thebridge-news) — 루트 바로 아래에 /articles, /meta 등
+DB_BASE = "https://thebridge-news-default-rtdb.asia-southeast1.firebasedatabase.app"
+DB_ROOT = ""
 TTS_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
 
 VOICES = {

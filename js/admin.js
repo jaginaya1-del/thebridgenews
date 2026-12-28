@@ -7,7 +7,8 @@
   var $ = B.$, esc = B.esc;
 
   var state = { articles: [], tips: [], ads: [], adInquiries: [], meta: null, editing: null, image: '', imageCaption: '',
-    editingAd: null, adImage: '' };
+    editingAd: null, adImage: '',
+    subs: [], reviewSubId: null, reviewPhotos: [] };
 
   /* ---------- helpers ---------- */
   /* crypto.subtle은 https(보안 컨텍스트)에서만 동작합니다.
@@ -115,6 +116,7 @@
     fillCategorySelect();
     fillRegionSelect();
     fillAdSlotSelect();
+    fillSubSelects();
     B.api.meta().then(function (m) { state.meta = m || {}; }).catch(function () { state.meta = {}; });
     if (authGet()) showApp(); else showLogin();
   });
@@ -165,6 +167,7 @@
     loadTips();
     loadAds();
     loadAdInquiries();
+    loadSubs();
   }
 
   /* ---------- data ---------- */
@@ -250,6 +253,7 @@
 
   function setStatus(a, status) {
     var patch = Object.assign({}, a, { status: status, updatedAt: Date.now() });
+    delete patch.id; /* id 는 저장소 키로만 쓰고 데이터에는 넣지 않습니다(보안 규칙 $other 검증용) */
     if (status === 'published' && !patch.publishedAt) patch.publishedAt = Date.now();
     B.api.save(a.id, patch).then(function () {
       B.toast(status === 'published' ? '발행했습니다' : '비공개로 바꿨습니다');
@@ -553,6 +557,7 @@
   function toggleAd(ad) {
     var next = !(ad.active !== false);
     var data = Object.assign({}, ad, { active: next, updatedAt: Date.now() });
+    delete data.id;
     B.api.adSave(ad.id, data).then(function () {
       ad.active = next;
       B.toast(next ? '광고를 지면에 올렸습니다' : '광고를 지면에서 뺐습니다');
@@ -998,6 +1003,8 @@
       imageCaption: $('#fImgCap').value.trim(),
       audioFemaleUrl: ($('#fAudioF').value || '').trim(),
       audioMaleUrl: ($('#fAudioM').value || '').trim(),
+      images: Array.isArray(cur.images) ? cur.images : [],
+      sourceSubmissionId: cur.sourceSubmissionId || '',
       status: status,
       createdAt: cur.createdAt || now,
       updatedAt: now
@@ -1052,6 +1059,429 @@
   $('#previewBtn').addEventListener('click', function () {
     if (!state.editing || !state.editing.id) { B.toast('먼저 저장하면 미리보기를 볼 수 있어요'); return; }
     window.open('article.html?id=' + encodeURIComponent(state.editing.id) + '&preview=1', '_blank');
+  });
+
+  /* ---------- 기자단 송고 대기함 (/submissions) ---------- */
+  var SUB_STATUS = {
+    pending:            { label: '승인 대기', cls: 's-pending' },
+    revision_requested: { label: '수정 요청', cls: 's-revision' },
+    approved:           { label: '승인됨',   cls: 's-published' },
+    published:          { label: '발행 완료', cls: 's-published' }
+  };
+
+  function subStatus(s) { return SUB_STATUS[s && s.status] ? s.status : 'pending'; }
+  function subLocked(s) { var st = subStatus(s); return st === 'published' || st === 'approved'; }
+  function subPhotoSrc(p) { return typeof p === 'string' ? p : (p && p.src) || ''; }
+  function subPhotoCap(p) { return typeof p === 'string' ? '' : (p && p.caption) || ''; }
+  function subPhotosOf(s) {
+    var arr = Array.isArray(s && s.images) ? s.images.slice() : [];
+    if (!arr.length && s && s.image) arr.push({ src: s.image, caption: s.imageCaption || '' });
+    return arr.map(function (p) { return { src: subPhotoSrc(p), caption: subPhotoCap(p) }; })
+      .filter(function (p) { return !!p.src; });
+  }
+  function subTime(s) { return (s && (s.updatedAt || s.submittedAt || s.createdAt)) || 0; }
+  function bySubRecent(a, b) { return subTime(b) - subTime(a); }
+  function withoutId(o) { var c = Object.assign({}, o); delete c.id; return c; }
+
+  function fillSubSelects() {
+    var cat = $('#srCat');
+    if (cat) cat.innerHTML = (C.categories || []).filter(function (c) { return c.key !== 'all'; })
+      .map(function (c) { return '<option value="' + esc(c.key) + '">' + esc(c.label) + '</option>'; }).join('');
+    var reg = $('#srRegion');
+    if (reg) reg.innerHTML = (C.regions || []).filter(function (r) { return r.key !== 'all'; })
+      .map(function (r) { return '<option value="' + esc(r.key) + '">' + esc(r.label) + '</option>'; }).join('');
+  }
+
+  function loadSubs() {
+    if (!$('#subList')) return;
+    B.api.submissions().then(function (list) {
+      state.subs = list.slice().sort(bySubRecent);
+      if (!list.length && B.api.lastError) {
+        $('#subList').innerHTML = '<div style="text-align:center;padding:34px 10px">' +
+          '<p style="color:#9C4A3F;font-size:13px;margin:0 0 14px">송고 목록을 불러오지 못했습니다. 연결이 느리거나 끊겼을 수 있습니다.</p>' +
+          '<button class="icon-btn" id="subRetry" type="button">다시 불러오기</button></div>';
+        if ($('#subReqList')) $('#subReqList').innerHTML = '<p style="color:var(--faint);font-size:13px;padding:14px 0">불러오지 못했습니다.</p>';
+        var rb = document.getElementById('subRetry');
+        if (rb) rb.addEventListener('click', loadSubs);
+      } else {
+        renderSubs();
+        renderSubReqs();
+      }
+      renderSubBadge();
+      if (state.reviewSubId && !state.subs.some(function (s) { return s.id === state.reviewSubId; })) closeSubReview();
+    });
+  }
+
+  function renderSubBadge() {
+    var n = state.subs.filter(function (s) { return subStatus(s) === 'pending' || s.editRequestPending === true; }).length;
+    var b = document.getElementById('subNewCount');
+    if (!b) return;
+    b.textContent = n;
+    b.style.display = n ? 'inline-block' : 'none';
+  }
+
+  function renderSubReqs() {
+    var host = $('#subReqList');
+    if (!host) return;
+    var list = state.subs.filter(function (s) { return s.editRequestPending === true; })
+      .sort(function (a, b) { return (b.editRequestAt || 0) - (a.editRequestAt || 0); });
+    if (!list.length) {
+      host.innerHTML = '<div style="text-align:center;padding:26px 10px;color:var(--muted);font-size:13px">지금은 처리할 수정 요청이 없습니다.</div>';
+      return;
+    }
+    host.innerHTML = list.map(function (s) {
+      return '<div class="sub-req-row" data-id="' + esc(s.id) + '">' +
+        '<div class="rq-head">' +
+          '<p class="tp-title" style="margin:0">' + esc(s.title || '(제목 없음)') + '</p>' +
+          '<span class="badge s-editreq">수정 요청</span>' +
+        '</div>' +
+        '<div class="tp-meta" style="display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--faint)">' +
+          '<span>' + esc(s.author || '') + '</span>' +
+          (s.contact ? '<span>' + esc(s.contact) + '</span>' : '') +
+          '<span>요청 ' + esc(B.fmtDateTime(s.editRequestAt)) + '</span>' +
+        '</div>' +
+        '<div class="rq-note">' + esc(s.editRequestNote || '(내용 없음)') + '</div>' +
+        '<div class="rq-acts">' +
+          (s.publishedArticleId ? '<button class="icon-btn" data-rq="view" type="button">기사 보기</button>' : '') +
+          (s.publishedArticleId ? '<button class="icon-btn" data-rq="edit" type="button">기사 수정</button>' : '') +
+          '<input class="input" data-rq="reply" maxlength="200" placeholder="기자에게 남길 처리 메모 (선택)">' +
+          '<button class="icon-btn" data-rq="done" type="button">처리 완료</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderSubs() {
+    var host = $('#subList');
+    if (!host) return;
+    var f = ($('#subFilter') || {}).value || 'all';
+    var pend = state.subs.filter(function (s) { return subStatus(s) === 'pending'; }).length;
+    var rev = state.subs.filter(function (s) { return subStatus(s) === 'revision_requested'; }).length;
+    var pubd = state.subs.filter(function (s) { return subLocked(s); }).length;
+    var er = state.subs.filter(function (s) { return s.editRequestPending === true; }).length;
+    if ($('#subCounts')) {
+      $('#subCounts').innerHTML = '전체 <b>' + state.subs.length + '</b> · 승인 대기 <b>' + pend + '</b> · 수정 요청 <b>' + rev +
+        '</b> · 발행 완료 <b>' + pubd + '</b> · 기사 수정 요청 <b>' + er + '</b>';
+    }
+
+    if (!state.subs.length) {
+      host.innerHTML = '<div style="text-align:center;padding:40px 10px;color:var(--muted);font-size:13.5px">' +
+        '아직 들어온 송고 글이 없습니다.<br><span style="color:var(--faint);font-size:12.5px">기자단이 reporter.html에서 글과 사진을 보내면 이곳에 모입니다.</span></div>';
+      return;
+    }
+
+    var list = state.subs.filter(function (s) {
+      var st = subStatus(s);
+      if (f === 'pending') return st === 'pending';
+      if (f === 'revision_requested') return st === 'revision_requested';
+      if (f === 'published') return st === 'published' || st === 'approved';
+      return true;
+    });
+    if (!list.length) {
+      host.innerHTML = '<p style="color:var(--faint);font-size:13px;padding:24px 0">해당 상태의 송고 글이 없습니다.</p>';
+      return;
+    }
+
+    host.innerHTML = list.map(function (s) {
+      var st = subStatus(s), meta = SUB_STATUS[st];
+      var photos = subPhotosOf(s);
+      var thumb = photos.length
+        ? '<div class="ai-thumb"><img src="' + esc(photos[0].src) + '" alt=""></div>'
+        : '<div class="ai-thumb"></div>';
+      var open = st === 'pending' || st === 'revision_requested';
+      return '<div class="adm-item" data-id="' + esc(s.id) + '">' + thumb +
+        '<div>' +
+          '<p class="ai-title">' + esc(s.title || '(제목 없음)') + '</p>' +
+          '<div class="ai-meta">' +
+            '<span class="badge ' + meta.cls + '">' + meta.label + '</span>' +
+            (s.editRequestPending === true ? '<span class="badge s-editreq">기사 수정 요청</span>' : '') +
+            '<span>' + esc(B.catLabel(s.category)) + '</span>' +
+            '<span>' + esc(B.regionLabel(s.region || C.defaultRegion)) + '</span>' +
+            '<span>' + esc(s.author || '') + '</span>' +
+            '<span>' + esc(B.fmtDateTime(subTime(s))) + '</span>' +
+            '<span>사진 ' + photos.length + '장</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ai-actions">' +
+          (open ? '<button class="icon-btn" data-sact="review" type="button">확인·수정</button>' : '') +
+          (open ? '<button class="icon-btn" data-sact="approve" type="button">승인·발행</button>' : '') +
+          (open ? '<button class="icon-btn" data-sact="revise" type="button">수정 요청</button>' : '') +
+          (s.publishedArticleId ? '<button class="icon-btn" data-sact="view" type="button">기사 보기</button>' : '') +
+          (open ? '<button class="icon-btn del" data-sact="del" type="button">삭제</button>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function findSub(id) {
+    for (var i = 0; i < state.subs.length; i++) if (state.subs[i].id === id) return state.subs[i];
+    return null;
+  }
+
+  function renderReviewPhotos() {
+    var host = $('#srPhotos');
+    if (!host) return;
+    if (!state.reviewPhotos.length) {
+      host.innerHTML = '<p style="font-size:12.5px;color:var(--faint);margin:0">첨부된 사진이 없습니다.</p>';
+      return;
+    }
+    host.innerHTML = state.reviewPhotos.map(function (p, i) {
+      return '<figure class="sub-photo"><img src="' + esc(p.src) + '" alt="사진 ' + (i + 1) + '">' +
+        '<figcaption>' + (i === 0 ? '<b>대표</b> · ' : '') + esc(p.caption || '설명 없음') + '</figcaption></figure>';
+    }).join('');
+  }
+
+  function openSubReview(id, focusNote) {
+    var s = findSub(id);
+    if (!s) return;
+    if (subLocked(s)) { B.toast('승인·발행된 글은 기사 관리에서 직접 수정합니다'); return; }
+    var st = subStatus(s);
+    state.reviewSubId = id;
+    state.reviewPhotos = subPhotosOf(s);
+    $('#srTitle').value = s.title || '';
+    $('#srSub').value = s.subtitle || '';
+    $('#srCat').value = s.category || 'local';
+    $('#srRegion').value = s.region || C.defaultRegion || 'gwangju';
+    $('#srAuthor').value = s.author || '';
+    $('#srBody').value = s.body || '';
+    $('#srNote').value = (st === 'revision_requested' ? (s.deskNote || '') : '');
+    $('#srContact').textContent = s.contact ? s.contact : '연락처 없음';
+    var b = $('#srStatus');
+    b.style.display = ''; b.className = 'badge ' + SUB_STATUS[st].cls; b.textContent = SUB_STATUS[st].label;
+    var pv = $('#srPreview'); if (pv) pv.hidden = true;
+    renderReviewPhotos();
+    $('#subReview').style.display = '';
+    switchTab('subs');
+    $('#subReview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (focusNote) { setTimeout(function () { var n = $('#srNote'); if (n) n.focus(); }, 120); }
+  }
+
+  function closeSubReview() {
+    state.reviewSubId = null;
+    state.reviewPhotos = [];
+    var box = $('#subReview'); if (box) box.style.display = 'none';
+  }
+
+  function collectReview() {
+    var title = $('#srTitle').value.trim();
+    if (!title) { B.toast('제목을 적어 주세요'); $('#srTitle').focus(); return null; }
+    return {
+      title: title,
+      subtitle: $('#srSub').value.trim(),
+      category: $('#srCat').value || 'local',
+      region: $('#srRegion').value || C.defaultRegion || 'gwangju',
+      author: $('#srAuthor').value.trim(),
+      body: $('#srBody').value,
+      images: state.reviewPhotos.map(function (p) { return { src: p.src, caption: p.caption || '' }; })
+    };
+  }
+
+  function saveReviewEdits(showToast) {
+    var s = findSub(state.reviewSubId);
+    if (!s) return Promise.resolve(null);
+    var fields = collectReview();
+    if (!fields) return Promise.reject(new Error('invalid'));
+    var now = Date.now();
+    var obj = withoutId(Object.assign({}, s, fields, { updatedAt: now }));
+    return B.api.submissionSave(s.id, obj).then(function () {
+      Object.assign(s, fields, { updatedAt: now });
+      if (showToast) B.toast('송고 글의 수정 내용을 저장했습니다');
+      renderSubs();
+      return s;
+    }).catch(function (err) {
+      console.warn(err);
+      B.toast('저장에 실패했습니다. 연결을 확인해 주세요.');
+      throw err;
+    });
+  }
+
+  function approveSub(id) {
+    var s = findSub(id);
+    if (!s) return;
+    if (subLocked(s)) { B.toast('이미 승인·발행된 글입니다'); return; }
+    var fields;
+    if (state.reviewSubId === id) {
+      fields = collectReview();
+      if (!fields) return;
+    } else {
+      fields = {
+        title: s.title || '', subtitle: s.subtitle || '', category: s.category || 'local',
+        region: s.region || C.defaultRegion || 'gwangju', author: s.author || '', body: s.body || '',
+        images: subPhotosOf(s)
+      };
+    }
+    if (!fields.title) { B.toast('제목이 비어 있어 발행할 수 없습니다'); return; }
+    if (String(fields.body || '').trim().length < 10) { B.toast('본문이 너무 짧아 발행할 수 없습니다'); return; }
+
+    var msg = '「' + fields.title + '」 글을 승인·발행할까요?\n기사 목록에 ‘발행’ 상태로 저장됩니다.';
+    if (!(state.meta && state.meta.siteOpen === true)) {
+      msg += '\n\n지금은 ‘창간 준비 중’이라 홈에는 보이지 않습니다. 사이트 공개 설정은 바꾸지 않습니다.';
+    }
+    if (!window.confirm(msg)) return;
+
+    var now = Date.now();
+    var articleId = genId();
+    var photos = fields.images || [];
+    var article = {
+      title: fields.title,
+      subtitle: fields.subtitle || '',
+      category: fields.category || 'local',
+      region: fields.region || C.defaultRegion || 'gwangju',
+      author: fields.author || '더 브릿지',
+      body: fields.body || '',
+      image: photos.length ? photos[0].src : '',
+      imageCaption: photos.length ? (photos[0].caption || '') : '',
+      images: photos.slice(1).map(function (p) { return { src: p.src, caption: p.caption || '' }; }),
+      audioFemaleUrl: '',
+      audioMaleUrl: '',
+      status: 'published',
+      createdAt: now,
+      updatedAt: now,
+      publishedAt: now,
+      sourceSubmissionId: s.id
+    };
+    var history = Array.isArray(s.history) ? s.history.slice(-19) : [];
+    history.push({ at: now, action: 'published', note: '' });
+    var subObj = withoutId(Object.assign({}, s, fields, {
+      status: 'published',
+      publishedArticleId: articleId,
+      lockedAt: now,
+      lockedBy: 'desk',
+      deskNote: '',
+      editRequestPending: false,
+      history: history,
+      updatedAt: now
+    }));
+
+    B.api.save(articleId, article).then(function () {
+      return B.api.submissionSave(s.id, subObj);
+    }).then(function () {
+      B.toast('승인·발행했습니다. 기사 관리에서 확인할 수 있습니다');
+      closeSubReview();
+      loadSubs();
+      loadAll();
+    }).catch(function (err) {
+      console.warn(err);
+      B.toast('승인·발행에 실패했습니다. 연결을 확인해 주세요.');
+      loadSubs();
+      loadAll();
+    });
+  }
+
+  function requestRevision() {
+    var s = findSub(state.reviewSubId);
+    if (!s) return;
+    if (subLocked(s)) { B.toast('이미 발행된 글입니다. 기사 관리에서 직접 수정해 주세요'); return; }
+    var note = ($('#srNote').value || '').trim();
+    if (note.length < 2) { B.toast('수정 요청 내용을 데스크 메모에 적어 주세요'); $('#srNote').focus(); return; }
+    var fields = collectReview();
+    if (!fields) return;
+    var now = Date.now();
+    var history = Array.isArray(s.history) ? s.history.slice(-19) : [];
+    history.push({ at: now, action: 'revision_requested', note: note });
+    var obj = withoutId(Object.assign({}, s, fields, {
+      status: 'revision_requested',
+      deskNote: note,
+      deskNoteAt: now,
+      history: history,
+      updatedAt: now
+    }));
+    B.api.submissionSave(s.id, obj).then(function () {
+      B.toast('기자에게 수정 요청을 보냈습니다');
+      closeSubReview();
+      loadSubs();
+    }).catch(function (err) {
+      console.warn(err);
+      B.toast('저장에 실패했습니다. 연결을 확인해 주세요.');
+    });
+  }
+
+  function removeSub(id) {
+    var s = findSub(id);
+    if (!s) return;
+    if (subLocked(s)) { B.toast('승인·발행된 송고 기록은 잠겨 삭제할 수 없습니다. 기사는 기사 관리에서 삭제할 수 있습니다'); return; }
+    if (!window.confirm('「' + (s.title || '제목 없음') + '」 송고 글을 정말 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+    B.api.submissionRemove(id).then(function () {
+      B.toast('송고 글을 삭제했습니다');
+      if (state.reviewSubId === id) closeSubReview();
+      loadSubs();
+    }).catch(function () { B.toast('삭제에 실패했습니다.'); });
+  }
+
+  function openLiveArticleForSub(sub) {
+    if (!sub.publishedArticleId) { B.toast('연결된 발행 기사를 찾을 수 없습니다'); return; }
+    B.api.article(sub.publishedArticleId).then(function (a) {
+      if (!a) { B.toast('발행 기사를 불러오지 못했습니다'); return; }
+      openEditor(a);
+      switchTab('edit');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }).catch(function () { B.toast('발행 기사를 불러오지 못했습니다'); });
+  }
+
+  function resolveEditRequest(sub, reply) {
+    var now = Date.now();
+    B.api.submissionPatch(sub.id, {
+      editRequestPending: false,
+      editRequestResolvedAt: now,
+      editRequestReply: String(reply || '').trim(),
+      updatedAt: now
+    }).then(function () {
+      B.toast('수정 요청을 처리 완료로 표시했습니다');
+      loadSubs();
+    }).catch(function () { B.toast('처리에 실패했습니다. 연결을 확인해 주세요.'); });
+  }
+
+  function toggleSubPreview() {
+    var pv = $('#srPreview');
+    if (!pv) return;
+    if (!pv.hidden) { pv.hidden = true; return; }
+    pv.innerHTML = B.renderBody($('#srBody').value);
+    pv.hidden = false;
+  }
+
+  $('#subFilter').addEventListener('change', renderSubs);
+  $('#subRefresh').addEventListener('click', function () { B.toast('송고 목록을 새로 불러옵니다'); loadSubs(); });
+  $('#srClose').addEventListener('click', closeSubReview);
+  $('#srSave').addEventListener('click', function () { saveReviewEdits(true).catch(function () {}); });
+  $('#srRevise').addEventListener('click', requestRevision);
+  $('#srApprove').addEventListener('click', function () { if (state.reviewSubId) approveSub(state.reviewSubId); });
+  $('#srDel').addEventListener('click', function () { if (state.reviewSubId) removeSub(state.reviewSubId); });
+  $('#srHlBtn').addEventListener('click', function () { toggleHighlight($('#srBody')); });
+  $('#srPrevBtn').addEventListener('click', toggleSubPreview);
+
+  $('#subList').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-sact]');
+    if (!btn) return;
+    var row = btn.closest('.adm-item');
+    if (!row) return;
+    var id = row.getAttribute('data-id');
+    var act = btn.getAttribute('data-sact');
+    if (act === 'review') openSubReview(id, false);
+    if (act === 'approve') approveSub(id);
+    if (act === 'revise') openSubReview(id, true);
+    if (act === 'del') removeSub(id);
+    if (act === 'view') {
+      var s = findSub(id);
+      if (s && s.publishedArticleId) window.open('article.html?id=' + encodeURIComponent(s.publishedArticleId) + '&preview=1', '_blank');
+    }
+  });
+
+  $('#subReqList').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-rq]');
+    if (!btn) return;
+    var row = btn.closest('.sub-req-row');
+    if (!row) return;
+    var sub = findSub(row.getAttribute('data-id'));
+    if (!sub) return;
+    var act = btn.getAttribute('data-rq');
+    if (act === 'view' && sub.publishedArticleId) {
+      window.open('article.html?id=' + encodeURIComponent(sub.publishedArticleId) + '&preview=1', '_blank');
+    }
+    if (act === 'edit') openLiveArticleForSub(sub);
+    if (act === 'done') {
+      var reply = row.querySelector('[data-rq="reply"]');
+      resolveEditRequest(sub, reply ? reply.value : '');
+    }
   });
 
   /* 자동 저장 안내: 편집 중 이탈 방지 */

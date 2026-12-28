@@ -1320,3 +1320,88 @@ a.ad-link:hover .ad-title{text-decoration:underline;text-underline-offset:3px;te
   .a-tools,.tts-panel,.tts-mini{display:none !important}
   .article-body .tts-on{background:none;box-shadow:none}
 }
+
+/* =========================================================
+   기자단 송고 (reporter.html) · 송고 대기함 (admin.html) · 추가 사진
+   ========================================================= */
+.reporter-shell{max-width:1040px}
+.rep-head{padding:30px 2px 22px}
+.rep-head-en{font-family:var(--display);font-size:9px;letter-spacing:.34em;text-transform:uppercase;color:var(--clay);margin-bottom:10px}
+.rep-head h1{font-size:27px;font-weight:700;letter-spacing:-.03em;margin:0 0 10px;line-height:1.4}
+.rep-head p{font-size:13.5px;line-height:1.9;color:var(--muted);margin:0;max-width:740px}
+.rep-head p b{color:var(--ink-2);font-weight:600}
+.rep-steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.rep-steps span{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--card);padding:6px 12px}
+.rep-steps span b{font-family:var(--display);font-size:10px;color:#fff;background:var(--clay);width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:500}
+.help code{font-family:var(--sans);font-size:11px;background:var(--paper-deep);border:1px solid var(--line-soft);padding:1px 4px}
+.rep-filter{width:180px !important;padding:7px 10px;font-size:12.5px}
+.reporter-shell .editor-bar{margin:24px -28px -26px;padding:14px 28px}
+.rep-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
+.rep-photo{position:relative;border:1px solid var(--line);background:var(--paper);padding:0 0 8px}
+.rep-photo img{width:100%;height:130px;object-fit:cover;display:block;border-bottom:1px solid var(--line-soft)}
+.rep-photo .rm{position:absolute;top:7px;right:7px;background:rgba(30,28,26,.72);color:#fff;border:0;font-size:11px;padding:4px 9px}
+.rep-photo input{width:calc(100% - 14px);margin:8px 7px 0;padding:7px 8px;font-size:12px}
+.rep-empty{text-align:center;padding:34px 10px;color:var(--muted);font-size:13.5px;line-height:1.9}
+
+.sub-item{padding:16px 0;border-bottom:1px solid var(--line-soft)}
+.sub-item:last-child{border-bottom:0}
+.sub-top{display:flex;gap:12px 16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.sub-main{flex:1;min-width:220px}
+.sub-title{font-size:14.5px;font-weight:600;letter-spacing:-.02em;margin:0 0 5px;line-height:1.55;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sub-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--faint)}
+.sub-acts{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.sub-acts a.icon-btn{display:inline-flex;align-items:center;text-decoration:none}
+.sub-excerpt{font-size:12.5px;color:var(--muted);line-height:1.75;margin:8px 0 0;white-space:pre-wrap}
+.sub-note{margin-top:10px;padding:10px 13px;font-size:12.5px;line-height:1.75;background:var(--paper);border-left:3px solid var(--clay);color:#4e4029;white-space:pre-wrap}
+.sub-note b{display:block;font-size:12px;color:var(--ink);margin-bottom:2px;white-space:normal}
+.sub-note.req{border-left-color:#8A6A38;background:#FBF3E3}
+.sub-note.ok{border-left-color:#6E8F63;background:#EFF3EA;color:#3d5a37}
+.sub-note .at{color:var(--faint);font-weight:400;font-size:11px;margin-left:6px}
+.sub-reqform{margin-top:10px;padding:12px 13px;background:var(--paper);border:1px solid var(--line-soft)}
+.sub-reqform .textarea{min-height:74px;font-size:13px;background:var(--card)}
+.sub-reqform .bar{display:flex;gap:6px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
+
+.badge.s-pending{border-color:#E0CBA6;color:#8A6A38;background:#FBF3E3}
+.badge.s-revision{border-color:#D9B0A6;color:#8E4A3A;background:#FBEDE9}
+.badge.s-published{border-color:#B9C7B4;color:#4E6B4A;background:#EFF3EA}
+.badge.s-editreq{border-color:#8A6A38;color:#fff;background:#8A6A38}
+
+/* admin — 송고 대기함 */
+.sub-review .row3{gap:14px}
+.sub-photos{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.sub-photo{width:170px;margin:0;border:1px solid var(--line);background:var(--paper)}
+.sub-photo img{width:100%;height:120px;object-fit:cover;display:block}
+.sub-photo figcaption{font-size:11px;color:var(--muted);padding:6px 8px;min-height:28px;line-height:1.5}
+.sub-preview{margin-top:12px;border:1px solid var(--line);background:var(--paper);padding:18px 20px;font-family:var(--serif);font-size:14px;line-height:1.9}
+.sub-preview p{margin:0 0 14px}
+.sub-preview h2{font-size:17px;margin:20px 0 8px}
+.sub-preview h3{font-size:15.5px;margin:16px 0 6px}
+.sub-preview blockquote{border-left:3px solid var(--line);margin:0 0 14px;padding:4px 0 4px 14px;color:var(--ink-2)}
+.sub-preview ul{padding-left:20px;margin:0 0 14px}
+.sub-req-row{padding:14px 0;border-bottom:1px solid var(--line-soft)}
+.sub-req-row:last-child{border-bottom:0}
+.sub-req-row .rq-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.sub-req-row .rq-head .tp-title{font-size:14.5px;font-weight:600;letter-spacing:-.02em;line-height:1.55;color:var(--ink)}
+.sub-req-row .rq-note{margin:6px 0 10px;padding:10px 13px;background:#FBF3E3;border-left:3px solid #E0CBA6;font-size:13px;line-height:1.8;white-space:pre-wrap}
+.sub-req-row .rq-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sub-req-row .rq-acts .input{width:220px;padding:7px 9px;font-size:12px}
+.sub-count-row{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.sub-count-row b{color:var(--ink);font-weight:600}
+
+/* 기사 — 추가 사진 */
+.article-gallery{margin:22px 0 0}
+.article-gallery figure{margin:0 0 24px}
+.article-gallery img{width:100%;filter:saturate(.92)}
+.article-gallery figcaption{font-size:11.5px;color:var(--muted);border-top:1px solid var(--line-soft);margin-top:8px;padding-top:6px}
+
+.rep-foot{max-width:1040px;margin:0 auto;padding:8px 2px 40px;font-size:11.5px;color:var(--faint);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rep-foot a{color:var(--muted);border-bottom:1px solid var(--line-soft)}
+.rep-foot .copy{margin-left:auto;font-family:var(--display);letter-spacing:.12em}
+
+@media (max-width:700px){
+  .reporter-shell .editor-bar{margin:20px -18px -20px;padding:12px 18px}
+  .rep-filter{width:140px !important}
+  .sub-acts{justify-content:flex-start}
+  .sub-req-row .rq-acts .input{width:100%}
+  .sub-photo{width:calc(50% - 5px)}
+}

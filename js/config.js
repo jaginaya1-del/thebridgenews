@@ -23,10 +23,24 @@ window.BRIDGE = {
     domain:   'thebridgenews.kr'
   },
 
-  // 기사 저장소 — 지금 쓰고 계신 Firebase Realtime Database의 하위 경로
+  // 더 브릿지 전용 Firebase 프로젝트 (thebridge-news · 무료 Spark 요금제)
+  // 웹 앱 `thebridgenews-web` 의 공개 클라이언트 설정값입니다.
+  firebase: {
+    apiKey: 'AIzaSyCYfp7TQE8hkkKdE7HtiFg9T0IsLuxKpK0',
+    authDomain: 'thebridge-news.firebaseapp.com',
+    databaseURL: 'https://thebridge-news-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'thebridge-news',
+    storageBucket: 'thebridge-news.firebasestorage.app',
+    messagingSenderId: '149954548921',
+    appId: '1:149954548921:web:0756e074eaa81f1e0e7768'
+  },
+
+  // 데이터 저장소 — 위 프로젝트의 Realtime Database 루트를 그대로 씁니다.
+  // (/articles, /ads, /submissions, /tips, /ad_inquiries, /meta)
+  // 예전 heung-office 데이터베이스는 이제 쓰지 않습니다.
   db: {
-    base: 'https://heung-office-default-rtdb.firebaseio.com',
-    root: '/thebridgenews'
+    base: 'https://thebridge-news-default-rtdb.asia-southeast1.firebasedatabase.app',
+    root: ''
   },
 
   categories: [

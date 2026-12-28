@@ -22,8 +22,18 @@
   var MAX_PHOTOS = 6;
   var MAX_W = 1000, MAX_H = 1400, JPEG_Q = 0.72;
   var MEMO_MAX = 5000;
-  var MEMO_MIN = 10;
+  var MEMO_MIN = 5;
   var BODY_MIN = 20;
+
+  /* 1단계 글감 힌트 질문(선택) — 채운 칸만 [태그] 양식으로 묶어 AI·데스크에 넘깁니다. */
+  var GUIDE_FIELDS = [
+    { key: 'when',  id: 'rQWhen',  tag: '언제' },
+    { key: 'where', id: 'rQWhere', tag: '어디서' },
+    { key: 'who',   id: 'rQWho',   tag: '누가' },
+    { key: 'what',  id: 'rQWhat',  tag: '핵심 내용' }
+  ];
+  var MEMO_SECTION = '현장 얘기·메모';
+  var TAG_KEYS = { '언제': 'when', '어디서': 'where', '누가': 'who', '핵심 내용': 'what' };
 
   /* AI 보도자료 분량 선택 — js/ai.js의 LENGTHS('short' | 'standard' | 'long')와 맞춥니다. */
   var LENGTH_INFO = {
@@ -187,6 +197,74 @@
     var el = $('#rMemo');
     return el ? el.value.replace(/\s+$/, '') : '';
   }
+  function guideValues() {
+    var v = {};
+    GUIDE_FIELDS.forEach(function (f) {
+      var el = $('#' + f.id);
+      v[f.key] = el ? String(el.value || '').replace(/\s+/g, ' ').trim() : '';
+    });
+    v.memo = memoText().trim();
+    return v;
+  }
+  /* 채운 칸만 [언제] / [어디서] / [누가] / [핵심 내용] / [현장 얘기·메모] 양식으로 묶습니다.
+     자유 메모만 적었으면 예전처럼 그대로 돌려줍니다. */
+  function buildRawMemo(v) {
+    v = v || {};
+    var hasGuide = GUIDE_FIELDS.some(function (f) { return !!v[f.key]; });
+    if (!hasGuide) return v.memo || '';
+    var lines = [];
+    GUIDE_FIELDS.forEach(function (f) { if (v[f.key]) lines.push('[' + f.tag + '] ' + v[f.key]); });
+    if (v.memo) { lines.push('[' + MEMO_SECTION + ']'); lines.push(v.memo); }
+    return lines.join('\n');
+  }
+  function currentRawMemo() { return buildRawMemo(guideValues()); }
+  function inputCombinedLen(v) {
+    var s = '';
+    GUIDE_FIELDS.forEach(function (f) { s += v[f.key] || ''; });
+    s += v.memo || '';
+    return s.replace(/\s+/g, '').length;
+  }
+  /* 저장된 rawMemo(구조화 또는 예전 자유 메모)를 1단계 칸으로 되돌립니다. */
+  function parseRawMemo(raw) {
+    var out = { when: '', where: '', who: '', what: '', memo: '' };
+    var t = String(raw == null ? '' : raw).replace(/\r\n/g, '\n').replace(/\s+$/, '');
+    if (!t.trim()) return out;
+    var tagRe = new RegExp('^\\s*\\[(언제|어디서|누가|핵심 내용|' + MEMO_SECTION + ')\\]\\s*(.*)$');
+    var lines = t.split('\n'), buckets = null, cur = null, lead = [];
+    for (var i = 0; i < lines.length; i++) {
+      var m = lines[i].match(tagRe);
+      if (m) {
+        if (!buckets) buckets = { when: [], where: [], who: [], what: [], memo: [] };
+        cur = (m[1] === MEMO_SECTION) ? 'memo' : TAG_KEYS[m[1]];
+        buckets[cur].push(m[2]);
+      } else if (cur) {
+        buckets[cur].push(lines[i]);
+      } else if (buckets) {
+        buckets.memo.push(lines[i]);
+      } else {
+        lead.push(lines[i]);
+      }
+    }
+    if (!buckets) { out.memo = t; return out; }
+    out.when = buckets.when.join('\n').trim();
+    out.where = buckets.where.join('\n').trim();
+    out.who = buckets.who.join('\n').trim();
+    out.what = buckets.what.join('\n').trim();
+    var memo = buckets.memo.join('\n');
+    if (lead.length) memo = lead.join('\n') + (memo ? '\n' + memo : '');
+    out.memo = memo.replace(/^\n+/, '').replace(/\s+$/, '');
+    return out;
+  }
+  function setGuideFields(v) {
+    v = v || {};
+    GUIDE_FIELDS.forEach(function (f) {
+      var el = $('#' + f.id);
+      if (el) el.value = v[f.key] || '';
+    });
+    if ($('#rMemo')) $('#rMemo').value = v.memo || '';
+    updateMemoCount();
+  }
+  function clearGuideFields() { setGuideFields({}); }
   function updateMemoCount() {
     var el = $('#rMemo'), n = el ? el.value.length : 0;
     var c = $('#rMemoCount'); if (c) c.textContent = String(n);
@@ -412,10 +490,20 @@
     if (state.aiBusy) return;
     var author = requireAuthor();
     if (!author) return;
-    var memo = memoText().trim();
-    if (memo.length < MEMO_MIN) {
-      B.toast('글감을 ' + MEMO_MIN + '자 이상 적어 주세요. 예) 오늘 신현동에 눈이 왔는데 큰길 제설이 빨랐어요.');
-      $('#rMemo').focus(); return;
+    var vals = guideValues();
+    var memo = buildRawMemo(vals);
+    var combined = inputCombinedLen(vals);
+    if (combined === 0) {
+      B.toast('위 질문 중 한 칸만 적어 주셔도 보도자료를 만들 수 있어요');
+      var first = $('#rQWhen'); if (first) first.focus();
+      return;
+    }
+    if (combined < MEMO_MIN) {
+      B.toast('조금만 더 적어 주세요 — 다섯 글자 이상이면 AI가 보도자료를 씁니다');
+      var what = $('#rQWhat');
+      if (what && !what.value.trim()) what.focus();
+      else if ($('#rMemo')) $('#rMemo').focus();
+      return;
     }
     if (memo.length > MEMO_MAX) { B.toast('글감은 ' + MEMO_MAX + '자까지 적을 수 있습니다'); return; }
     if (!window.BridgeAI) { B.toast('AI 기능을 불러오지 못했어요. 페이지를 새로고침해 주세요'); return; }
@@ -487,7 +575,7 @@
   function runManual() {
     var author = requireAuthor();
     if (!author) return;
-    var memo = memoText().trim();
+    var memo = currentRawMemo();
     state.manual = true;
     hideAiState();
     setAiInfo('');
@@ -527,7 +615,7 @@
       author: author,
       contact: $('#rContact').value.trim(),
       body: body,
-      rawMemo: memoText().trim().slice(0, MEMO_MAX),
+      rawMemo: currentRawMemo().slice(0, MEMO_MAX),
       images: state.photos.map(function (p) { return { src: p.src, caption: p.caption || '' }; })
     };
   }
@@ -538,7 +626,7 @@
     state.aiNotes = [];
     state.catTouched = false;
     state.manual = false;
-    if ($('#rMemo')) $('#rMemo').value = '';
+    clearGuideFields();
     if ($('#rTitle')) $('#rTitle').value = '';
     if ($('#rSub')) $('#rSub').value = '';
     if ($('#rBody')) $('#rBody').value = '';
@@ -589,8 +677,7 @@
     $('#rContact').value = sub.contact || '';
     $('#rCat').value = sub.category || 'local';
     if ($('#rRegion')) $('#rRegion').value = sub.region || C.defaultRegion || 'gwangju';
-    $('#rMemo').value = sub.rawMemo || '';
-    updateMemoCount();
+    setGuideFields(parseRawMemo(sub.rawMemo || ''));
 
     /* 2단계: 보도자료 본문 */
     $('#rTitle').value = sub.title || '';

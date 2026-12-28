@@ -10,7 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/img/favicon-thebridge.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-thebridge-32.png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=20261228k">
+<link rel="stylesheet" href="css/style.css?v=20261228l">
 </head>
 <body class="admin reporter">
 
@@ -63,9 +63,34 @@
       </div>
     </div>
 
-    <div class="field">
-      <label for="rMemo">자유롭게 글감을 적어 주세요 <span class="hint">편하게 쓰시면 AI가 보도자료로 정리합니다 · <span id="rMemoCount">0</span>/5000</span></label>
-      <textarea class="textarea rep-memo" id="rMemo" maxlength="5000" placeholder="예) 오늘 신현동에 눈이 왔는데 저번보다 큰길 제설이 훨씬 빨랐어요. 오전 8시쯤 제설차가 지나갔고 출근길이 한결 나았습니다."></textarea>
+    <!-- 글감 힌트 질문 (선택 · 아는 것만 가볍게) -->
+    <div class="rep-guide" id="rGuide">
+      <p class="rep-guide-help">아는 것만 가볍게 적으셔도 돼요. 채운 만큼 AI가 정확하게 씁니다.</p>
+      <div class="rep-guide-grid">
+        <div class="field rep-q">
+          <label for="rQWhen">언제 있었던 일인가요?</label>
+          <input class="input" id="rQWhen" type="text" maxlength="150" autocomplete="off" placeholder="예) 12월 28일 오전, 지난 주말">
+        </div>
+        <div class="field rep-q">
+          <label for="rQWhere">어느 동네·장소인가요?</label>
+          <input class="input" id="rQWhere" type="text" maxlength="150" autocomplete="off" placeholder="예) 신현동 큰길, 삼리단길 공원 앞">
+        </div>
+        <div class="field rep-q">
+          <label for="rQWho">누가 함께했거나 관련돼 있나요?</label>
+          <input class="input" id="rQWho" type="text" maxlength="150" autocomplete="off" placeholder="예) 상인회, 동네 주민, 시 담당자">
+        </div>
+        <div class="field rep-q">
+          <label for="rQWhat">한 줄로, 무슨 일이 있었나요?</label>
+          <input class="input" id="rQWhat" type="text" maxlength="200" autocomplete="off" placeholder="예) 밤새 눈이 왔는데 제설이 빨라 불편이 줄었음">
+        </div>
+      </div>
+    </div>
+
+    <div class="field rep-memo-field">
+      <label for="rMemo">그 밖에 전하고 싶은 얘기·현장 느낌</label>
+      <p class="rep-field-sub">선택 · 자유롭게! 지난번과 다른 점, 직접 들은 말 한마디 등</p>
+      <textarea class="textarea rep-memo" id="rMemo" maxlength="5000" placeholder="예) 지난번엔 골목이 늦게 치워졌는데 이번엔 오전에 다 치워졌어요. 지나가던 주민이 “올해는 빠르네”라고 하셨습니다."></textarea>
+      <div class="rep-memo-foot"><span id="rMemoCount">0</span> / 5000자</div>
     </div>
 
     <div class="field">
@@ -183,9 +208,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=20261228k"></script>
-<script src="js/core.js?v=20261228k"></script>
-<script src="js/ai.js?v=20261228k"></script>
-<script src="js/reporter.js?v=20261228k"></script>
+<script src="js/config.js?v=20261228l"></script>
+<script src="js/core.js?v=20261228l"></script>
+<script src="js/ai.js?v=20261228l"></script>
+<script src="js/reporter.js?v=20261228l"></script>
 </body>
 </html>

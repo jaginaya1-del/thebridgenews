@@ -29,6 +29,12 @@
       "pwHash": {
         ".validate": "newData.isString() && newData.val().length <= 128"
       },
+      "geminiKey": {
+        ".validate": "newData.isString() && newData.val().length <= 200"
+      },
+      "aiModel": {
+        ".validate": "newData.isString() && newData.val().length <= 60"
+      },
       "$other": {
         ".validate": false
       }
@@ -38,6 +44,21 @@
       ".write": true,
       "$articleId": {
         ".validate": "newData.hasChildren(['title','body','status','createdAt','updatedAt']) && newData.child('title').isString() && newData.child('title').val().length > 0 && newData.child('title').val().length <= 200 && newData.child('body').isString() && newData.child('body').val().length <= 80000 && (newData.child('status').val() === 'draft' || newData.child('status').val() === 'published') && newData.child('createdAt').isNumber() && newData.child('updatedAt').isNumber()",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+        },
+        "body": {
+          ".validate": "newData.isString() && newData.val().length <= 80000"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === 'draft' || newData.val() === 'published')"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
         "subtitle": {
           ".validate": "newData.isString() && newData.val().length <= 400"
         },
@@ -83,6 +104,18 @@
       ".write": true,
       "$adId": {
         ".validate": "newData.hasChildren(['title','slot','createdAt','updatedAt']) && newData.child('title').isString() && newData.child('title').val().length > 0 && newData.child('title').val().length <= 120 && newData.child('slot').isString() && (newData.child('slot').val() === 'sidebar' || newData.child('slot').val() === 'mid_strip' || newData.child('slot').val() === 'article_bottom' || newData.child('slot').val() === 'any') && newData.child('createdAt').isNumber() && newData.child('updatedAt').isNumber()",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "slot": {
+          ".validate": "newData.isString() && (newData.val() === 'sidebar' || newData.val() === 'mid_strip' || newData.val() === 'article_bottom' || newData.val() === 'any')"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
         "sub": {
           ".validate": "newData.isString() && newData.val().length <= 300"
         },
@@ -106,7 +139,7 @@
     "submissions": {
       ".read": true,
       "$sid": {
-        ".write": "!data.exists() ? (newData.hasChildren(['title','body','author','category','region','status','createdAt','submittedAt','updatedAt']) && newData.child('status').val() === 'pending') : ((data.child('status').val() !== 'published' && data.child('status').val() !== 'approved') ? ((!newData.exists() || (newData.child('status').val() === 'pending' || newData.child('status').val() === 'revision_requested' || (newData.child('status').val() === 'published'     && newData.child('publishedArticleId').isString() && newData.child('publishedArticleId').val().length > 0     && newData.child('lockedAt').isNumber()     && newData.child('lockedBy').val() === 'desk')))) : (newData.exists() && newData.child('status').val() === data.child('status').val() && newData.child('title').val() === data.child('title').val() && newData.child('subtitle').val() === data.child('subtitle').val() && newData.child('body').val() === data.child('body').val() && newData.child('author').val() === data.child('author').val() && newData.child('contact').val() === data.child('contact').val() && newData.child('category').val() === data.child('category').val() && newData.child('region').val() === data.child('region').val() && newData.child('publishedArticleId').val() === data.child('publishedArticleId').val() && newData.child('lockedAt').val() === data.child('lockedAt').val() && newData.child('lockedBy').val() === data.child('lockedBy').val()))",
+        ".write": "!data.exists() ? (newData.hasChildren(['title','body','author','category','region','status','createdAt','submittedAt','updatedAt']) && newData.child('status').val() === 'pending') : ((data.child('status').val() !== 'published' && data.child('status').val() !== 'approved') ? ((!newData.exists() || (newData.child('status').val() === 'pending' || newData.child('status').val() === 'revision_requested' || (newData.child('status').val() === 'published'     && newData.child('publishedArticleId').isString() && newData.child('publishedArticleId').val().length > 0     && newData.child('lockedAt').isNumber()     && newData.child('lockedBy').val() === 'desk')))) : (newData.exists() && newData.child('status').val() === data.child('status').val() && newData.child('title').val() === data.child('title').val() && newData.child('subtitle').val() === data.child('subtitle').val() && newData.child('body').val() === data.child('body').val() && newData.child('author').val() === data.child('author').val() && newData.child('contact').val() === data.child('contact').val() && newData.child('category').val() === data.child('category').val() && newData.child('region').val() === data.child('region').val() && newData.child('publishedArticleId').val() === data.child('publishedArticleId').val() && newData.child('lockedAt').val() === data.child('lockedAt').val() && newData.child('lockedBy').val() === data.child('lockedBy').val() && (!data.child('rawMemo').exists() ? !newData.child('rawMemo').exists() : newData.child('rawMemo').val() === data.child('rawMemo').val())))",
         "title": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
         },
@@ -182,6 +215,9 @@
               ".validate": false
             }
           }
+        },
+        "rawMemo": {
+          ".validate": "newData.isString() && newData.val().length <= 5000"
         },
         "$other": {
           ".validate": false

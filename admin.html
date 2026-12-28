@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#15181d">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="stylesheet" href="css/style.css?v=20261228a">
+<link rel="stylesheet" href="css/style.css?v=20261228b">
 </head>
 <body class="admin">
 
@@ -198,6 +198,11 @@
         <div class="field">
           <label>보낸 사람 연락처 <span class="hint">기사에는 공개되지 않습니다</span></label>
           <div id="srContact" style="font-size:13px;color:var(--ink-2)">—</div>
+        </div>
+
+        <div class="field" id="srMemoField" style="display:none">
+          <label>기자가 처음 적은 글감 <span class="hint">읽기 전용 · AI에 들어간 원문 참고용</span></label>
+          <div class="sr-rawmemo" id="srRawMemo"></div>
         </div>
 
         <div class="field">
@@ -410,6 +415,39 @@
         </label>
       </div>
 
+      <div class="panel" id="aiSetPanel">
+        <div class="panel-head"><h2>🤖 AI 보도자료 생성 설정 (Gemini)</h2></div>
+        <p class="tip-help">
+          기자단이 <b>reporter.html</b>에서 글감을 적으면 Google Gemini가 지역신문 보도자료 형식으로 정리해 줍니다.
+          아래 키와 모델은 Firebase <code>/meta/geminiKey</code>·<code>/meta/aiModel</code>에 저장되고, 기자 화면에는 보이지 않게 조용히 불러와 씁니다.
+        </p>
+        <div class="row2" style="margin-top:14px">
+          <div class="field">
+            <label for="sGeminiKey">Gemini API 키 <span class="hint">Google AI Studio에서 발급 · 200자 이하</span></label>
+            <div class="pw-wrap">
+              <input class="input" type="password" id="sGeminiKey" maxlength="200" autocomplete="off" spellcheck="false" placeholder="AIza…">
+              <button class="icon-btn" id="sGeminiKeyToggle" type="button">보기</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="sAiModel">모델명 <span class="hint">기본 gemini-2.5-flash · 60자 이하</span></label>
+            <input class="input" id="sAiModel" list="aiModelList" maxlength="60" autocomplete="off" spellcheck="false" placeholder="gemini-2.5-flash">
+            <datalist id="aiModelList"></datalist>
+          </div>
+        </div>
+        <div class="ai-sec-tip">
+          🔒 <b>보안 팁</b> — Google Cloud Console에서 이 API 키에 <b>HTTP 리퍼러 제한</b>을 걸어 두세요.
+          허용할 주소는 <code>http://thebridgenews.kr/*</code>, <code>https://thebridgenews.kr/*</code> (미리보기 <code>https://jaginaya1-del.github.io/thebridgenews/*</code>)입니다.
+          키가 밖으로 새어도 다른 곳에서는 쓸 수 없게 막아 줍니다.
+        </div>
+        <div class="ai-sec-bar">
+          <button class="icon-btn" id="aiTestBtn" type="button">연결 테스트</button>
+          <span class="ai-test-result" id="aiTestResult" hidden></span>
+          <span style="flex:1"></span>
+          <button class="btn accent sm" id="saveAiBtn" type="button">AI 설정 저장</button>
+        </div>
+      </div>
+
       <div class="panel">
         <div class="panel-head"><h2>비밀번호 변경</h2></div>
         <div class="row2">
@@ -436,8 +474,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=20261228a"></script>
-<script src="js/core.js?v=20261228a"></script>
-<script src="js/admin.js?v=20261228a"></script>
+<script src="js/config.js?v=20261228b"></script>
+<script src="js/core.js?v=20261228b"></script>
+<script src="js/ai.js?v=20261228b"></script>
+<script src="js/admin.js?v=20261228b"></script>
 </body>
 </html>

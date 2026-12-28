@@ -1,8 +1,10 @@
 /* =========================================================
    더 브릿지 — 기자단 송고 (reporter.html)
-   · 글·사진을 /submissions 에 보냅니다 → admin.html [송고 대기함] 에서 데스크가 확인
-   · 승인 대기(pending) · 수정 요청(revision_requested)  → 기자가 불러와 고치고 다시 송고
-   · 승인·발행(approved · published)                   → 잠금(읽기 전용) · ‘수정 요청’만 가능
+   1단계: 글감(메모) 던지기 → AI가 보도자료로 정리
+   2단계: AI 보도자료 확인·다듬기 → 데스크로 송출 (/submissions, status: pending, rawMemo 저장)
+   3단계: 내 송고 현황
+     · 승인 대기(pending) · 수정 요청(revision_requested) → 불러와 고치고 다시 송출
+     · 승인·발행(approved · published)                 → 잠금(읽기 전용) · ‘수정 요청’만 가능
    ========================================================= */
 (function () {
   'use strict';
@@ -19,8 +21,14 @@
   };
   var MAX_PHOTOS = 6;
   var MAX_W = 1000, MAX_H = 1400, JPEG_Q = 0.72;
+  var MEMO_MAX = 5000;
+  var MEMO_MIN = 10;
+  var BODY_MIN = 20;
 
-  var state = { subs: [], editingId: null, photos: [], busy: false, reqOpen: null };
+  var state = {
+    subs: [], editingId: null, photos: [], busy: false, reqOpen: null,
+    aiBusy: false, aiNotes: [], catTouched: false, draftOpen: false, manual: false
+  };
 
   /* ---------- helpers ---------- */
   function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -47,6 +55,16 @@
       .map(function (r) {
         return '<option value="' + esc(r.key) + '"' + (r.key === C.defaultRegion ? ' selected' : '') + '>' + esc(r.label) + '</option>';
       }).join('');
+    if (cat) cat.value = 'local';
+  }
+
+  /* ---------- 단계 표시 ---------- */
+  function setStep(step) {
+    $$('#repSteps span').forEach(function (s) {
+      var n = Number(s.getAttribute('data-step'));
+      s.classList.toggle('on', n === step);
+      s.classList.toggle('done', n < step);
+    });
   }
 
   /* ---------- 형광펜 (==문장==) ---------- */
@@ -122,13 +140,13 @@
     if (files.length > room) { B.toast('사진은 최대 ' + MAX_PHOTOS + '장까지라 ' + room + '장만 담았습니다'); files = files.slice(0, room); }
     var chain = Promise.resolve();
     files.forEach(function (f) { chain = chain.then(function () { return addPhoto(f); }); });
-    chain.then(renderPhotos);
+    chain.then(function () { renderPhotos(); });
   }
 
   function renderPhotos() {
     var host = $('#rPhotoList');
     if (!host) return;
-    if (!state.photos.length) { host.innerHTML = ''; return; }
+    if (!state.photos.length) { host.innerHTML = ''; updatePhotoNote(); return; }
     host.innerHTML = state.photos.map(function (p, i) {
       return '<div class="rep-photo" data-idx="' + i + '">' +
         '<img src="' + esc(p.src) + '" alt="첨부 사진 ' + (i + 1) + '">' +
@@ -136,6 +154,253 @@
         '<input class="input" data-ph="cap" maxlength="80" placeholder="사진 설명(캡션) · 선택" value="' + esc(p.caption || '') + '">' +
       '</div>';
     }).join('');
+    updatePhotoNote();
+  }
+
+  /* ---------- 1단계: 글감·기본 정보 ---------- */
+  function memoText() {
+    var el = $('#rMemo');
+    return el ? el.value.replace(/\s+$/, '') : '';
+  }
+  function updateMemoCount() {
+    var el = $('#rMemo'), n = el ? el.value.length : 0;
+    var c = $('#rMemoCount'); if (c) c.textContent = String(n);
+  }
+  function identity() {
+    return {
+      author: $('#rAuthor').value.trim(),
+      contact: $('#rContact').value.trim(),
+      region: $('#rRegion').value || C.defaultRegion || 'gwangju',
+      category: $('#rCat').value || 'local'
+    };
+  }
+  function saveIdentity() {
+    var id = identity();
+    if (id.author) lsSet('bridge.reporterName', id.author);
+    lsSet('bridge.reporterContact', id.contact);
+  }
+  function requireAuthor() {
+    var a = $('#rAuthor').value.trim();
+    if (!a) { B.toast('기자명을 적어 주세요'); $('#rAuthor').focus(); return ''; }
+    saveIdentity();
+    if (!$('#myNameFilter').value.trim()) $('#myNameFilter').value = a;
+    return a;
+  }
+
+  /* ---------- AI 상태·메모·안내 표시 ---------- */
+  function showAiBusy() {
+    var box = $('#rAiState');
+    if (!box) return;
+    box.hidden = false; box.className = 'rep-ai-state is-busy';
+    $('#rAiStateTitle').textContent = 'AI가 보도자료로 정리하는 중…';
+    $('#rAiStateSub').textContent = '잠시만 기다려 주세요. 보통 10초 안에 끝납니다.';
+  }
+  function showAiError(msg) {
+    var box = $('#rAiState');
+    if (!box) return;
+    box.hidden = false; box.className = 'rep-ai-state is-err';
+    $('#rAiStateTitle').textContent = '보도자료를 만들지 못했어요';
+    $('#rAiStateSub').innerHTML = esc(msg) + ' <button class="rep-link" type="button" data-manual>원본 메모로 직접 쓰기</button>';
+    /* 하단 고정 버튼 막대에 가리지 않도록 화면 가운데로 부드럽게 끌어올립니다. */
+    setTimeout(function () {
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    }, 30);
+  }
+  function hideAiState() {
+    var box = $('#rAiState');
+    if (!box) return;
+    box.hidden = true; box.className = 'rep-ai-state';
+    $('#rAiStateSub').textContent = '';
+  }
+
+  function setAiInfo(text) {
+    var el = $('#rAiInfo');
+    if (!el) return;
+    if (!text) { el.hidden = true; el.textContent = ''; return; }
+    el.hidden = false; el.textContent = text;
+  }
+
+  function setAiNotes(notes) {
+    state.aiNotes = Array.isArray(notes) ? notes.filter(function (n) { return String(n || '').trim(); }) : [];
+    var box = $('#rNotesBox'), list = $('#rNotesList');
+    if (!box || !list) return;
+    if (!state.aiNotes.length) { box.hidden = true; list.innerHTML = ''; return; }
+    box.hidden = false;
+    $('#rNotesCount').textContent = state.aiNotes.length + '개';
+    list.innerHTML = state.aiNotes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
+    var body = $('#rNotesBody'); if (body) body.hidden = false;
+    var tg = $('#rNotesToggle'); if (tg) tg.setAttribute('aria-expanded', 'true');
+    var arrow = box.querySelector('.ai-notes-arrow'); if (arrow) arrow.textContent = '접기 ▴';
+  }
+
+  function toggleNotes() {
+    var body = $('#rNotesBody'); if (!body) return;
+    var open = body.hidden;
+    body.hidden = !open;
+    var tg = $('#rNotesToggle'); if (tg) tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var arrow = $('#rNotesBox .ai-notes-arrow'); if (arrow) arrow.textContent = open ? '접기 ▴' : '펼치기 ▾';
+  }
+
+  function setDraftBadge(text, cls) {
+    var b = $('#repDraftBadge');
+    if (!b) return;
+    if (!text) { b.style.display = 'none'; b.textContent = ''; return; }
+    b.style.display = ''; b.className = 'badge ' + (cls || 'draft'); b.textContent = text;
+  }
+
+  function setEditNotice(mode, sub) {
+    var notice = $('#repEditNotice');
+    if (!notice) return;
+    if (!mode) { notice.style.display = 'none'; notice.innerHTML = ''; return; }
+    notice.style.display = '';
+    if (mode === 'ai') {
+      notice.innerHTML = '<b>AI가 보도자료로 정리했습니다.</b> 제목·부제·본문을 자유롭게 고친 뒤 <b>데스크로 송출하기</b>를 눌러 주세요. 1단계 글감을 고치고 <b>🔄 다시 만들기</b>를 눌러도 됩니다.';
+    } else if (mode === 'manual') {
+      notice.innerHTML = '<b>원본 메모를 그대로 본문에 옮겼습니다.</b> AI를 거치지 않고 직접 쓰신 뒤 <b>데스크로 송출하기</b>를 눌러 주세요.';
+    } else if (mode === 'edit') {
+      var st = sub ? statusOf(sub) : 'pending';
+      notice.innerHTML = st === 'revision_requested'
+        ? '<b>데스크가 수정을 요청했습니다.</b> ' + (sub && sub.deskNote ? '“' + esc(sub.deskNote) + '” ' : '') + '고친 뒤 <b>수정 내용 다시 송출</b>을 누르면 다시 승인 대기로 넘어갑니다.'
+        : '승인 대기 중인 글을 고치는 중입니다. 다시 송출하면 이 내용으로 바뀝니다.';
+    }
+  }
+
+  function updatePhotoNote() {
+    var n = $('#rPhotoNote');
+    if (!n) return;
+    if (!state.draftOpen || !state.photos.length) { n.hidden = true; n.innerHTML = ''; return; }
+    n.hidden = false;
+    n.innerHTML = '📷 사진 <b>' + state.photos.length + '장</b>이 함께 송출됩니다 · 사진은 위 1단계에서 바꿀 수 있어요';
+  }
+
+  function openDraftPanel(scroll) {
+    var panel = $('#stepDraft');
+    if (!panel) return;
+    panel.hidden = false;
+    state.draftOpen = true;
+    setStep(2);
+    updatePhotoNote();
+    if (scroll !== false) {
+      setTimeout(function () { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+    }
+  }
+  function closeDraftPanel() {
+    var panel = $('#stepDraft');
+    if (panel) panel.hidden = true;
+    state.draftOpen = false;
+    setStep(1);
+    updatePhotoNote();
+  }
+  function hidePreview() {
+    var pv = $('#rPreview');
+    if (pv) { pv.hidden = true; pv.innerHTML = ''; }
+  }
+  function togglePreview() {
+    var pv = $('#rPreview'); if (!pv) return;
+    if (!pv.hidden) { pv.hidden = true; return; }
+    pv.innerHTML = B.renderBody($('#rBody').value);
+    pv.hidden = false;
+  }
+
+  /* ---------- 1단계 → AI 보도자료 ---------- */
+  function runAi() {
+    if (state.aiBusy) return;
+    var author = requireAuthor();
+    if (!author) return;
+    var memo = memoText().trim();
+    if (memo.length < MEMO_MIN) {
+      B.toast('글감을 ' + MEMO_MIN + '자 이상 적어 주세요. 예) 오늘 신현동에 눈이 왔는데 큰길 제설이 빨랐어요.');
+      $('#rMemo').focus(); return;
+    }
+    if (memo.length > MEMO_MAX) { B.toast('글감은 ' + MEMO_MAX + '자까지 적을 수 있습니다'); return; }
+    if (!window.BridgeAI) { B.toast('AI 기능을 불러오지 못했어요. 페이지를 새로고침해 주세요'); return; }
+
+    var hasDraft = !!($('#rTitle').value.trim() || $('#rBody').value.trim());
+    if (hasDraft) {
+      var ok = window.confirm(state.editingId
+        ? '지금 글의 제목·부제·본문이 AI가 새로 만든 내용으로 바뀝니다. 계속할까요?'
+        : '지금 다듬은 보도자료 내용이 사라지고 AI가 새로 만듭니다. 다시 만들까요?');
+      if (!ok) return;
+    }
+
+    state.aiBusy = true;
+    state.manual = false;
+    var btn = $('#rAiBtn'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'AI가 보도자료로 정리하는 중…';
+    showAiBusy();
+
+    var id = identity();
+    var opts = {
+      region: id.region,
+      regionLabel: B.regionLabel(id.region),
+      category: id.category,
+      categoryLabel: B.catLabel(id.category)
+    };
+
+    window.BridgeAI.generatePressRelease(memo, opts).then(function (res) {
+      $('#rTitle').value = res.title || '';
+      $('#rSub').value = res.subtitle || '';
+      $('#rBody').value = res.body || '';
+      setAiNotes(res.notes || []);
+      hideAiState();
+      hidePreview();
+
+      var info = '';
+      var catOk = res.category && C.categories.some(function (c) { return c.key === res.category; });
+      if (catOk) {
+        if (!state.catTouched) {
+          $('#rCat').value = res.category;
+          info = 'AI 추천 분류를 ‘' + B.catLabel(res.category) + '’로 골랐습니다. 다르면 위 1단계에서 바꿔 주세요.';
+        } else if ($('#rCat').value !== res.category) {
+          info = 'AI는 ‘' + B.catLabel(res.category) + '’ 분류를 추천했어요. 기자가 고른 분류를 그대로 두었습니다.';
+        }
+      }
+      setAiInfo(info);
+
+      if (state.editingId) {
+        var cur = findSub(state.editingId);
+        setDraftBadge(cur ? STATUS[statusOf(cur)].label : '수정 중', cur ? STATUS[statusOf(cur)].cls : 'draft');
+      } else {
+        setDraftBadge('AI 초안', 'draft');
+        setEditNotice('ai');
+      }
+      openDraftPanel(true);
+      B.toast(state.aiNotes.length ? '보도자료를 만들었습니다. 확인 필요 메모도 함께 봐 주세요' : '보도자료를 만들었습니다. 확인하고 다듬어 주세요');
+    }).catch(function (err) {
+      console.warn('[bridge] AI failed', err);
+      showAiError(window.BridgeAI.friendlyError(err));
+      B.toast('AI가 보도자료를 만들지 못했어요');
+    }).then(function () {
+      state.aiBusy = false;
+      btn.disabled = false; btn.textContent = label;
+    });
+  }
+
+  /* ---------- 1단계 → 원본 메모 직접 쓰기 (AI 없이) ---------- */
+  function runManual() {
+    var author = requireAuthor();
+    if (!author) return;
+    var memo = memoText().trim();
+    state.manual = true;
+    hideAiState();
+    setAiInfo('');
+
+    var body = $('#rBody').value;
+    if (memo && !body.trim()) {
+      $('#rBody').value = memo;
+      setAiNotes([]);
+      B.toast('메모를 본문으로 옮겼습니다. 직접 다듬어 주세요');
+    } else if (memo && body.trim() && body.trim() !== memo) {
+      B.toast('이미 쓰신 본문은 그대로 두었습니다. 직접 다듬어 주세요');
+    } else {
+      B.toast('직접 쓰기 화면을 열었습니다');
+    }
+    if (!state.editingId) {
+      setEditNotice('manual');
+      setDraftBadge('직접 쓰기', 'draft');
+    }
+    hidePreview();
+    openDraftPanel(true);
   }
 
   /* ---------- 양식 읽기 · 비우기 ---------- */
@@ -143,9 +408,9 @@
     var title = $('#rTitle').value.trim();
     var author = $('#rAuthor').value.trim();
     var body = $('#rBody').value.replace(/\s+$/, '');
-    if (!title) { B.toast('제목을 적어 주세요'); $('#rTitle').focus(); return null; }
     if (!author) { B.toast('기자명을 적어 주세요'); $('#rAuthor').focus(); return null; }
-    if (body.trim().length < 20) { B.toast('본문을 20자 이상 적어 주세요'); $('#rBody').focus(); return null; }
+    if (!title) { B.toast('제목을 적어 주세요'); $('#rTitle').focus(); return null; }
+    if (body.trim().length < BODY_MIN) { B.toast('본문을 ' + BODY_MIN + '자 이상 적어 주세요'); $('#rBody').focus(); return null; }
     return {
       title: title,
       subtitle: $('#rSub').value.trim(),
@@ -154,6 +419,7 @@
       author: author,
       contact: $('#rContact').value.trim(),
       body: body,
+      rawMemo: memoText().trim().slice(0, MEMO_MAX),
       images: state.photos.map(function (p) { return { src: p.src, caption: p.caption || '' }; })
     };
   }
@@ -161,26 +427,35 @@
   function resetForm(clearIdentity) {
     state.editingId = null;
     state.photos = [];
-    $('#repEditorTitle').textContent = '새 송고 글';
-    $('#repEditBadge').style.display = 'none';
-    $('#repEditNotice').style.display = 'none';
-    $('#repEditNotice').innerHTML = '';
-    $('#rTitle').value = '';
-    $('#rSub').value = '';
-    $('#rBody').value = '';
-    $('#rCat').value = 'local';
+    state.aiNotes = [];
+    state.catTouched = false;
+    state.manual = false;
+    if ($('#rMemo')) $('#rMemo').value = '';
+    if ($('#rTitle')) $('#rTitle').value = '';
+    if ($('#rSub')) $('#rSub').value = '';
+    if ($('#rBody')) $('#rBody').value = '';
+    if ($('#rCat')) $('#rCat').value = 'local';
     if ($('#rRegion')) $('#rRegion').value = C.defaultRegion || 'gwangju';
     if ($('#rContact')) $('#rContact').value = lsGet('bridge.reporterContact');
-    $('#rImgFile').value = '';
+    if ($('#rImgFile')) $('#rImgFile').value = '';
     if (clearIdentity) {
-      $('#rAuthor').value = '';
-      $('#myNameFilter').value = '';
-    } else if (!$('#rAuthor').value.trim()) {
+      if ($('#rAuthor')) $('#rAuthor').value = '';
+      if ($('#myNameFilter')) $('#myNameFilter').value = '';
+    } else if ($('#rAuthor') && !$('#rAuthor').value.trim()) {
       $('#rAuthor').value = lsGet('bridge.reporterName');
     }
-    $('#rSubmitBtn').textContent = '송고하기';
+    updateMemoCount();
+    setAiNotes([]);
+    setAiInfo('');
+    setEditNotice(null);
+    hideAiState();
+    hidePreview();
+    setDraftBadge('');
+    $('#rSubmitBtn').textContent = '데스크로 송출하기';
+    $('#rRedoAi').style.display = '';
     $('#rCancelEdit').style.display = 'none';
     renderPhotos();
+    closeDraftPanel();
   }
 
   /* ---------- 불러와 수정 (승인 대기·수정 요청만) ---------- */
@@ -192,36 +467,42 @@
     }
     var st = statusOf(sub);
     state.editingId = sub.id;
+    state.manual = false;
+    state.catTouched = false;
+    state.aiNotes = [];
     state.photos = (Array.isArray(sub.images) ? sub.images : []).map(function (p) {
       return { src: photoSrc(p), caption: photoCap(p) };
     }).filter(function (p) { return p.src; });
     if (!state.photos.length && sub.image) state.photos = [{ src: sub.image, caption: sub.imageCaption || '' }];
 
-    $('#repEditorTitle').textContent = '송고 글 수정';
-    var badge = $('#repEditBadge');
-    badge.style.display = ''; badge.className = 'badge ' + STATUS[st].cls; badge.textContent = STATUS[st].label;
-
-    var notice = $('#repEditNotice');
-    notice.style.display = '';
-    notice.innerHTML = st === 'revision_requested'
-      ? '<b>데스크가 수정을 요청했습니다.</b> ' + (sub.deskNote ? '“' + esc(sub.deskNote) + '” ' : '') + '고친 뒤 <b>수정 내용 다시 송고</b>를 누르면 다시 승인 대기로 넘어갑니다.'
-      : '승인 대기 중인 글을 고치는 중입니다. 다시 송고하면 이 내용으로 바뀝니다.';
-
-    $('#rTitle').value = sub.title || '';
-    $('#rSub').value = sub.subtitle || '';
-    $('#rCat').value = sub.category || 'local';
-    if ($('#rRegion')) $('#rRegion').value = sub.region || C.defaultRegion || 'gwangju';
+    /* 1단계: 기본 정보 + 원래 글감 */
     $('#rAuthor').value = sub.author || '';
     $('#rContact').value = sub.contact || '';
+    $('#rCat').value = sub.category || 'local';
+    if ($('#rRegion')) $('#rRegion').value = sub.region || C.defaultRegion || 'gwangju';
+    $('#rMemo').value = sub.rawMemo || '';
+    updateMemoCount();
+
+    /* 2단계: 보도자료 본문 */
+    $('#rTitle').value = sub.title || '';
+    $('#rSub').value = sub.subtitle || '';
     $('#rBody').value = sub.body || '';
-    $('#rSubmitBtn').textContent = st === 'revision_requested' ? '수정 내용 다시 송고' : '수정 내용 송고';
+    setAiNotes([]);
+    setAiInfo(sub.rawMemo ? '' : '처음 적은 글감이 저장되지 않은 글입니다. 1단계에 새 글감을 적고 ‘AI로 보도자료 만들기’로 다시 만들 수도 있어요.');
+
+    setDraftBadge(STATUS[st].label, STATUS[st].cls);
+    setEditNotice('edit', sub);
+    $('#rSubmitBtn').textContent = st === 'revision_requested' ? '수정 내용 다시 송출' : '수정 내용 송출';
+    $('#rRedoAi').style.display = '';
     $('#rCancelEdit').style.display = '';
+    hidePreview();
+    hideAiState();
     renderPhotos();
-    $('#editorPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    B.toast('글을 양식에 불러왔습니다. 고친 뒤 다시 송고해 주세요');
+    openDraftPanel(true);
+    B.toast('글을 불러왔습니다. 고친 뒤 다시 송출해 주세요');
   }
 
-  /* ---------- 송고 / 다시 송고 ---------- */
+  /* ---------- 송출 / 다시 송출 ---------- */
   function submitForm() {
     if (state.busy) return;
     var data = collectForm();
@@ -260,7 +541,8 @@
           submittedAt: now,
           updatedAt: now
         });
-        return B.api.submissionSave(cur.id, withoutId(obj)).then(function () { return { resubmit: true }; });
+        delete obj.id;
+        return B.api.submissionSave(cur.id, obj).then(function () { return { resubmit: true }; });
       });
     } else {
       var id = genId();
@@ -286,8 +568,8 @@
 
     p.then(function (res) {
       B.toast(res.resubmit
-        ? '수정한 내용을 다시 송고했습니다. 데스크의 승인을 기다립니다'
-        : '송고했습니다. 데스크가 확인한 뒤 승인·발행합니다');
+        ? '수정한 내용을 다시 송출했습니다. 데스크의 승인을 기다립니다'
+        : '데스크로 송출했습니다. 데스크가 확인한 뒤 승인·발행합니다');
       resetForm(false);
       return loadMine();
     }).catch(function (err) {
@@ -297,11 +579,11 @@
         resetForm(false);
         loadMine();
       } else if (err && err.notFound) {
-        B.toast('송고 글을 찾을 수 없습니다. 목록을 새로 불러옵니다');
+        B.toast('송출 글을 찾을 수 없습니다. 목록을 새로 불러옵니다');
         resetForm(false);
         loadMine();
       } else {
-        B.toast('송고에 실패했습니다. 연결을 확인하거나 잠시 후 다시 시도해 주세요');
+        B.toast('송출에 실패했습니다. 연결을 확인하거나 잠시 후 다시 시도해 주세요');
       }
     }).then(function () {
       state.busy = false; btn.disabled = false; btn.textContent = label;
@@ -315,7 +597,7 @@
     if (!host) return Promise.resolve();
     if (!filter) {
       state.subs = [];
-      host.innerHTML = '<div class="rep-empty">기자명을 입력한 뒤 <b>새로고침</b>을 누르면 그 이름으로 송고한 글이 이곳에 모입니다.</div>';
+      host.innerHTML = '<div class="rep-empty">기자명을 입력한 뒤 <b>새로고침</b>을 누르면 그 이름으로 송출한 글이 이곳에 모입니다.</div>';
       return Promise.resolve();
     }
     host.innerHTML = '<p style="color:var(--muted);font-size:13px">불러오는 중…</p>';
@@ -340,11 +622,11 @@
     if (!state.subs.length) {
       var fname = $('#myNameFilter').value.trim();
       if (!fname) {
-        host.innerHTML = '<div class="rep-empty">기자명을 입력한 뒤 <b>새로고침</b>을 누르면 그 이름으로 송고한 글이 이곳에 모입니다.</div>';
+        host.innerHTML = '<div class="rep-empty">기자명을 입력한 뒤 <b>새로고침</b>을 누르면 그 이름으로 송출한 글이 이곳에 모입니다.</div>';
         return;
       }
-      host.innerHTML = '<div class="rep-empty">‘' + esc(fname) + '’ 이름으로 송고한 글이 아직 없습니다.<br>' +
-        '<span style="color:var(--faint);font-size:12.5px">위 양식을 채워 첫 송고 글을 보내 보세요.</span></div>';
+      host.innerHTML = '<div class="rep-empty">‘' + esc(fname) + '’ 이름으로 송출한 글이 아직 없습니다.<br>' +
+        '<span style="color:var(--faint);font-size:12.5px">위 1단계에 글감을 적어 첫 보도자료를 만들어 보세요.</span></div>';
       return;
     }
 
@@ -427,7 +709,7 @@
     var text = String(note || '').replace(/\s+$/, '').trim();
     if (text.length < 2) { B.toast('수정 요청 내용을 적어 주세요'); return; }
     B.api.submission(id).then(function (cur) {
-      if (!cur) { B.toast('송고 글을 찾을 수 없습니다'); loadMine(); return; }
+      if (!cur) { B.toast('송출 글을 찾을 수 없습니다'); loadMine(); return; }
       if (!isLocked(cur)) { B.toast('아직 승인 전인 글은 ‘불러와 수정’으로 직접 고칠 수 있습니다'); resetForm(false); loadForEdit(cur); return; }
       var now = Date.now();
       /* 기사 원문·제목 등은 건드리지 않고 수정 요청 칸만 보냅니다. */
@@ -454,10 +736,10 @@
     B.api.submission(id).then(function (cur) {
       if (!cur) { B.toast('이미 없는 글입니다'); loadMine(); return; }
       if (isLocked(cur)) { B.toast('승인·발행된 글은 삭제할 수 없습니다'); loadMine(); return; }
-      if (!window.confirm('「' + (cur.title || '제목 없음') + '」 송고 글을 정말 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+      if (!window.confirm('「' + (cur.title || '제목 없음') + '」 송출 글을 정말 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
       return B.api.submissionRemove(id).then(function () {
         if (state.editingId === id) resetForm(false);
-        B.toast('송고 글을 삭제했습니다');
+        B.toast('송출 글을 삭제했습니다');
         loadMine();
       });
     }).catch(function (err) {
@@ -475,13 +757,31 @@
     if (savedName) $('#rAuthor').value = savedName;
     if (savedContact) $('#rContact').value = savedContact;
     if (savedFilter) $('#myNameFilter').value = savedFilter;
+    updateMemoCount();
+    setStep(1);
     if ($('#myNameFilter').value.trim()) loadMine(); else renderMine();
   });
 
   $('#rHlBtn').addEventListener('click', function () { toggleHighlight($('#rBody')); });
+  $('#rPrevBtn').addEventListener('click', togglePreview);
+  $('#rNotesToggle').addEventListener('click', toggleNotes);
+  $('#rAiBtn').addEventListener('click', runAi);
+  $('#rRedoAi').addEventListener('click', runAi);
+  $('#rManualBtn').addEventListener('click', runManual);
+  $('#rAiState').addEventListener('click', function (e) {
+    if (e.target.closest('[data-manual]')) runManual();
+  });
+  $('#rBackStep1').addEventListener('click', function () {
+    var memo = $('#rMemo');
+    $('#stepMemo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (memo) setTimeout(function () { memo.focus(); }, 320);
+  });
   $('#rSubmitBtn').addEventListener('click', submitForm);
   $('#rCancelEdit').addEventListener('click', function () { resetForm(false); B.toast('편집을 취소했습니다'); });
   $('#rResetBtn').addEventListener('click', function () { resetForm(false); B.toast('양식을 비웠습니다 (기자명·연락처는 그대로 둡니다)'); });
+
+  $('#rMemo').addEventListener('input', updateMemoCount);
+  $('#rCat').addEventListener('change', function () { state.catTouched = true; });
 
   $('#rImgDrop').addEventListener('click', function (e) {
     if (e.target && e.target.id === 'rImgFile') return;
@@ -537,9 +837,9 @@
     if (act === 'edit') {
       /* 목록의 오래된 사본이 아니라 서버의 최신 상태를 받아 확인합니다. */
       B.api.submission(id).then(function (cur) {
-        if (!cur) { B.toast('송고 글을 찾을 수 없습니다'); loadMine(); return; }
+        if (!cur) { B.toast('송출 글을 찾을 수 없습니다'); loadMine(); return; }
         loadForEdit(cur);
-      }).catch(function () { B.toast('송고 글을 불러오지 못했습니다'); });
+      }).catch(function () { B.toast('송출 글을 불러오지 못했습니다'); });
     }
     if (act === 'del') deleteSub(id);
     if (act === 'editreq') {
@@ -560,6 +860,9 @@
     state: state,
     isLocked: isLocked,
     isEditable: isEditable,
-    reload: loadMine
+    reload: loadMine,
+    runAi: runAi,
+    runManual: runManual,
+    loadForEdit: loadForEdit
   };
 })();

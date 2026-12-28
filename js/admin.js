@@ -117,6 +117,7 @@
     fillRegionSelect();
     fillAdSlotSelect();
     fillSubSelects();
+    fillAiModelList();
     B.api.meta().then(function (m) { state.meta = m || {}; }).catch(function () { state.meta = {}; });
     if (authGet()) showApp(); else showLogin();
   });
@@ -694,6 +695,81 @@
     $('#sAddress').value = m.address || '';
     $('#sPhone').value = m.phone || '';
     $('#sEmail').value = m.email || C.site.email;
+    if ($('#sGeminiKey')) $('#sGeminiKey').value = m.geminiKey || '';
+    if ($('#sAiModel')) $('#sAiModel').value = m.aiModel || ((C.ai && C.ai.defaultModel) || 'gemini-2.5-flash');
+  }
+
+  /* ---------- 🤖 AI 보도자료 생성 설정 (Gemini) ---------- */
+  function fillAiModelList() {
+    var dl = document.getElementById('aiModelList');
+    if (!dl) return;
+    var list = (C.ai && C.ai.models) || [];
+    dl.innerHTML = list.map(function (m) { return '<option value="' + esc(m) + '"></option>'; }).join('');
+  }
+
+  function setAiTestResult(kind, text) {
+    var el = $('#aiTestResult');
+    if (!el) return;
+    if (!kind) { el.hidden = true; el.textContent = ''; el.className = 'ai-test-result'; return; }
+    el.hidden = false;
+    el.className = 'ai-test-result ' + (kind === 'ok' ? 'ok' : kind === 'wait' ? 'wait' : 'err');
+    el.textContent = text;
+  }
+
+  var aiModelDefault = (C.ai && C.ai.defaultModel) || 'gemini-2.5-flash';
+
+  if ($('#sGeminiKeyToggle')) {
+    $('#sGeminiKeyToggle').addEventListener('click', function () {
+      var inp = $('#sGeminiKey');
+      if (!inp) return;
+      var show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      this.textContent = show ? '숨기기' : '보기';
+    });
+  }
+
+  if ($('#saveAiBtn')) {
+    $('#saveAiBtn').addEventListener('click', function () {
+      var key = ($('#sGeminiKey').value || '').trim();
+      var model = ($('#sAiModel').value || '').trim() || aiModelDefault;
+      if (key.length > 200) { B.toast('API 키가 너무 깁니다(200자 이하)'); return; }
+      if (model.length > 60) { B.toast('모델명이 너무 깁니다(60자 이하)'); return; }
+      var btn = this;
+      btn.disabled = true;
+      B.api.saveMeta({ geminiKey: key, aiModel: model }).then(function () {
+        state.meta = Object.assign({}, state.meta || {}, { geminiKey: key, aiModel: model });
+        $('#sAiModel').value = model;
+        setAiTestResult(null);
+        B.toast(key ? 'AI 설정을 저장했습니다' : '저장했습니다. API 키를 비워 두면 기자 화면의 AI 기능이 꺼집니다');
+      }).catch(function () {
+        B.toast('저장에 실패했습니다. 연결을 확인해 주세요.');
+      }).then(function () { btn.disabled = false; });
+    });
+  }
+
+  if ($('#aiTestBtn')) {
+    $('#aiTestBtn').addEventListener('click', function () {
+      if (!window.BridgeAI) { B.toast('AI 모듈을 불러오지 못했습니다. 페이지를 새로고침해 주세요'); return; }
+      var key = ($('#sGeminiKey').value || '').trim();
+      var model = ($('#sAiModel').value || '').trim() || aiModelDefault;
+      if (!key) { setAiTestResult('err', 'API 키를 먼저 입력해 주세요'); B.toast('API 키를 먼저 입력해 주세요'); return; }
+      var btn = this, label = btn.textContent;
+      btn.disabled = true; btn.textContent = '확인 중…';
+      setAiTestResult('wait', '연결을 확인하는 중…');
+      window.BridgeAI.testConnection(key, model).then(function (res) {
+        setAiTestResult('ok', '✅ 연결 성공 — ' + model + ' 모델이 응답했습니다' + (res && res.title ? ' (“' + res.title + '”)' : ''));
+        B.toast('Gemini 연결에 성공했습니다');
+      }).catch(function (err) {
+        console.warn('[bridge] AI test failed', err);
+        var msg;
+        if (err && err.kind === 'http' && err.status === 404) msg = '연결 실패 — 모델명 ‘' + model + '’을 찾지 못했습니다 (404)'; 
+        else if (err && err.kind === 'http' && (err.status === 400 || err.status === 401 || err.status === 403)) msg = '연결 실패 — API 키·키 제한·API 사용 설정을 확인해 주세요 (' + err.status + ')';
+        else if (err && err.kind === 'http' && err.status === 429) msg = '연결 실패 — 지금 사용량 한도를 넘었습니다 (429). 잠시 뒤 다시 시도해 주세요';
+        else msg = '연결 실패 — ' + (window.BridgeAI.friendlyError(err) || '다시 시도해 주세요');
+        setAiTestResult('err', msg);
+        B.toast('연결 테스트에 실패했습니다');
+      }).then(function () { btn.disabled = false; btn.textContent = label; });
+    });
   }
 
   $('#siteOpenSw').addEventListener('change', function () {
@@ -1246,6 +1322,12 @@
     $('#srBody').value = s.body || '';
     $('#srNote').value = (st === 'revision_requested' ? (s.deskNote || '') : '');
     $('#srContact').textContent = s.contact ? s.contact : '연락처 없음';
+    var memoField = $('#srMemoField'), memoEl = $('#srRawMemo');
+    if (memoField && memoEl) {
+      var raw = String(s.rawMemo || '').trim();
+      if (raw) { memoField.style.display = ''; memoEl.textContent = raw; }
+      else { memoField.style.display = 'none'; memoEl.textContent = ''; }
+    }
     var b = $('#srStatus');
     b.style.display = ''; b.className = 'badge ' + SUB_STATUS[st].cls; b.textContent = SUB_STATUS[st].label;
     var pv = $('#srPreview'); if (pv) pv.hidden = true;

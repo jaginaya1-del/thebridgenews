@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>기자단 송고 — 더 브릿지 THE BRIDGE</title>
-<meta name="description" content="더 브릿지 기자단 송고 페이지. 기사 초안과 사진을 보내 데스크의 승인을 받습니다.">
+<meta name="description" content="더 브릿지 기자단 송고 페이지. 글감을 적으면 AI가 보도자료로 정리해 주고, 다듬어 데스크로 송출합니다.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1E1C1A">
 <link rel="icon" type="image/svg+xml" href="assets/img/favicon-thebridge.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-thebridge-32.png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=20261228a">
+<link rel="stylesheet" href="css/style.css?v=20261228b">
 </head>
 <body class="admin reporter">
 
@@ -29,63 +29,43 @@
   <div class="rep-head">
     <div class="rep-head-en">The Bridge · Reporter Desk</div>
     <h1>기자단 송고</h1>
-    <p>기사 초안과 사진을 보내면 데스크가 확인한 뒤 승인·발행합니다. 승인 전에는 몇 번이든 불러와 고쳐서 다시 보낼 수 있고, <b>승인·발행된 글은 잠겨서</b> 기자가 직접 고칠 수 없습니다. 수정이 필요하면 ‘수정 요청 남기기’로 데스크에 요청을 보내 주세요.</p>
-    <div class="rep-steps">
-      <span><b>1</b> 글·사진 송고</span>
-      <span><b>2</b> 데스크 확인</span>
-      <span><b>3</b> 승인·발행</span>
+    <p>생각나는 대로 <b>글감</b>을 적어 올리면 AI가 보도자료로 정리해 줍니다. 내용을 확인하고 다듬어 <b>데스크로 송출</b>하면 데스크가 확인한 뒤 승인·발행합니다. 승인 전에는 몇 번이든 불러와 고쳐서 다시 보낼 수 있고, <b>승인·발행된 글은 잠겨서</b> 기자가 직접 고칠 수 없습니다. 수정이 필요하면 ‘수정 요청 남기기’로 데스크에 요청을 보내 주세요.</p>
+    <div class="rep-steps" id="repSteps">
+      <span data-step="1"><b>1</b> 글감 던지기</span>
+      <span data-step="2"><b>2</b> 보도자료 확인·다듬기</span>
+      <span data-step="3"><b>3</b> 데스크 송출·송고 현황</span>
     </div>
   </div>
 
-  <!-- ─────────── 송고 양식 ─────────── -->
-  <div class="panel" id="editorPanel">
+  <!-- ─────────── 1단계: 글감 던지기 ─────────── -->
+  <div class="panel rep-step" id="stepMemo">
     <div class="panel-head">
-      <h2 id="repEditorTitle">새 송고 글</h2>
-      <div class="ph-right">
-        <span class="badge draft" id="repEditBadge" style="display:none"></span>
-      </div>
-    </div>
-    <div class="help" id="repEditNotice" style="display:none;margin:0 0 18px"></div>
-
-    <div class="field">
-      <label for="rTitle">제목 <span class="hint">필수</span></label>
-      <input class="input" id="rTitle" maxlength="120" placeholder="예) 신현동 겨울 눈길, 선제 제설로 큰길 불편 줄어" style="font-size:17px;font-weight:600">
+      <h2><span class="step-no">1</span> 글감 던지기</h2>
+      <div class="ph-right"><span class="step-en">MEMO</span></div>
     </div>
 
-    <div class="row2">
+    <div class="rep-id-grid">
       <div class="field">
-        <label for="rAuthor">기자명 <span class="hint">필수 · 이 이름으로 ‘내 송고 현황’을 찾습니다</span></label>
+        <label for="rAuthor">기자명 <span class="hint">필수</span></label>
         <input class="input" id="rAuthor" maxlength="40" placeholder="예) 길성은">
       </div>
       <div class="field">
         <label for="rContact">연락처·이메일 <span class="hint">선택 · 사실 확인 때만 쓰고 기사에는 공개하지 않습니다</span></label>
         <input class="input" id="rContact" maxlength="80" placeholder="예) 010-0000-0000 / name@mail.com">
       </div>
-    </div>
-
-    <div class="row2">
-      <div class="field">
-        <label for="rCat">카테고리</label>
-        <select class="select" id="rCat"></select>
-      </div>
       <div class="field">
         <label for="rRegion">지역</label>
         <select class="select" id="rRegion"></select>
       </div>
-    </div>
-
-    <div class="field">
-      <label for="rSub">요약·부제 <span class="hint">선택 · 기사 첫머리에 보여 줄 한 줄 요약</span></label>
-      <input class="input" id="rSub" maxlength="160" placeholder="기사의 맥락을 한 줄로 요약해 주세요">
-    </div>
-
-    <div class="field">
-      <label for="rBody">본문 <span class="hint">빈 줄로 문단 나눔 · ## 소제목, &gt; 인용, - 목록, ==형광펜==</span></label>
-      <div class="ed-tools">
-        <button class="ed-hl" id="rHlBtn" type="button">🖍️ 형광펜</button>
-        <span class="ed-tip">본문에서 문장을 <b>드래그</b>한 뒤 누르면 <code>==문장==</code>으로 감싸지고, 기사에서는 <mark class="hl-mark">이렇게</mark> 노란 형광펜으로 보입니다. 한 번 더 누르면 해제됩니다.</span>
+      <div class="field">
+        <label for="rCat">카테고리</label>
+        <select class="select" id="rCat"></select>
       </div>
-      <textarea class="textarea body" id="rBody" placeholder="리드 문단(누가·언제·어디서·무엇을)부터 시작해 보세요.&#10;&#10;빈 줄로 문단을 나누면 기사에서 그대로 문단이 됩니다."></textarea>
+    </div>
+
+    <div class="field">
+      <label for="rMemo">자유롭게 글감을 적어 주세요 <span class="hint">편하게 쓰시면 AI가 보도자료로 정리합니다 · <span id="rMemoCount">0</span>/5000</span></label>
+      <textarea class="textarea rep-memo" id="rMemo" maxlength="5000" placeholder="예) 오늘 신현동에 눈이 왔는데 저번보다 큰길 제설이 훨씬 빨랐어요. 오전 8시쯤 제설차가 지나갔고 출근길이 한결 나았습니다."></textarea>
     </div>
 
     <div class="field">
@@ -97,15 +77,74 @@
       <div class="rep-photos" id="rPhotoList"></div>
     </div>
 
-    <div class="help">
-      <b>제미나이 스킬 <code>thebridge-press-writer</code>와 함께</b> — 제미나이에서 <code>/thebridge-press-writer</code>로 만든 보도자료 초안의 <b>제목 · 부제 · 본문</b>을 각 칸에 그대로 옮겨 붙이면 됩니다. 본문의 <code>==핵심 문장==</code>은 형광펜으로, <code>## 소제목</code> · <code>&gt; 인용</code> · <code>- 목록</code>은 기사 서식으로 그대로 반영됩니다. ‘권장 분류’는 위 카테고리·지역에서 골라 주시고, 초안에 함께 붙은 <b>**굵게**</b> 같은 마크다운 기호와 ‘대안 제목’·‘확인 필요 항목’은 지우고 본문만 남겨 주세요.
+    <div class="rep-ai-state" id="rAiState" hidden>
+      <span class="ai-spinner" aria-hidden="true"></span>
+      <div class="ai-state-text">
+        <b id="rAiStateTitle">AI가 보도자료로 정리하는 중…</b>
+        <span id="rAiStateSub">잠시만 기다려 주세요. 보통 10초 안에 끝납니다.</span>
+      </div>
     </div>
 
     <div class="editor-bar">
-      <button class="icon-btn" id="rCancelEdit" type="button" style="display:none">편집 취소</button>
-      <button class="icon-btn del" id="rResetBtn" type="button">칸 비우기</button>
+      <button class="icon-btn" id="rResetBtn" type="button">처음부터</button>
       <span style="flex:1"></span>
-      <button class="btn accent sm" id="rSubmitBtn" type="button">송고하기</button>
+      <button class="rep-link" id="rManualBtn" type="button">원본 메모 직접 쓰기</button>
+      <button class="btn accent" id="rAiBtn" type="button">✨ AI로 보도자료 만들기</button>
+    </div>
+  </div>
+
+  <!-- ─────────── 2단계: 보도자료 확인·다듬기 ─────────── -->
+  <div class="panel rep-step" id="stepDraft" hidden>
+    <div class="panel-head">
+      <h2><span class="step-no">2</span> 보도자료 확인·다듬기</h2>
+      <div class="ph-right">
+        <span class="badge draft" id="repDraftBadge" style="display:none"></span>
+        <button class="icon-btn" id="rBackStep1" type="button">↑ 글감 고치기</button>
+      </div>
+    </div>
+
+    <div class="help" id="repEditNotice" style="display:none;margin:0 0 18px"></div>
+    <div class="rep-ai-info" id="rAiInfo" hidden></div>
+
+    <div class="field">
+      <label for="rTitle">제목 <span class="hint">필수 · AI가 쓴 제목을 자유롭게 고쳐 주세요</span></label>
+      <input class="input" id="rTitle" maxlength="120" placeholder="예) 신현동 겨울 눈길, 선제 제설로 큰길 불편 줄어" style="font-size:17px;font-weight:600">
+    </div>
+
+    <div class="field">
+      <label for="rSub">부제·요약 <span class="hint">선택 · 기사 첫머리에 보여 줄 한 줄 요약</span></label>
+      <input class="input" id="rSub" maxlength="160" placeholder="기사의 맥락을 한 줄로 요약해 주세요">
+    </div>
+
+    <div class="field">
+      <label for="rBody">본문 <span class="hint">빈 줄로 문단 나눔 · ## 소제목, &gt; 인용, - 목록, ==형광펜==</span></label>
+      <div class="ed-tools">
+        <button class="ed-hl" id="rHlBtn" type="button">🖍️ 형광펜</button>
+        <button class="ed-hl" id="rPrevBtn" type="button">👁 미리보기</button>
+        <span class="ed-tip">본문에서 문장을 <b>드래그</b>한 뒤 누르면 <code>==문장==</code>으로 감싸지고, 기사에서는 <mark class="hl-mark">이렇게</mark> 노란 형광펜으로 보입니다. 한 번 더 누르면 해제됩니다.</span>
+      </div>
+      <textarea class="textarea body" id="rBody" placeholder="AI가 정리한 보도자료가 여기에 나타납니다."></textarea>
+      <div class="sub-preview" id="rPreview" hidden></div>
+    </div>
+
+    <div class="ai-notes" id="rNotesBox" hidden>
+      <button class="ai-notes-head" id="rNotesToggle" type="button" aria-expanded="true">
+        <span>📌 확인 필요 메모 <em id="rNotesCount"></em></span>
+        <span class="ai-notes-arrow" aria-hidden="true">접기 ▴</span>
+      </button>
+      <div class="ai-notes-body" id="rNotesBody">
+        <ul class="ai-notes-list" id="rNotesList"></ul>
+        <p class="ai-notes-tip">AI가 글감만으로는 알 수 없어 비워 둔 항목입니다. 본문에는 들어가지 않았어요. 알고 있는 내용이 있으면 본문에 덧붙이고, 모르면 그대로 두셔도 됩니다.</p>
+      </div>
+    </div>
+
+    <div class="rep-photo-note" id="rPhotoNote" hidden></div>
+
+    <div class="editor-bar">
+      <button class="icon-btn" id="rCancelEdit" type="button" style="display:none">편집 취소</button>
+      <span style="flex:1"></span>
+      <button class="btn ghost sm" id="rRedoAi" type="button">🔄 다시 만들기</button>
+      <button class="btn accent sm" id="rSubmitBtn" type="button">데스크로 송출하기</button>
     </div>
   </div>
 
@@ -118,7 +157,7 @@
         <button class="icon-btn" id="myRefresh" type="button">새로고침</button>
       </div>
     </div>
-    <p class="tip-help">기자명을 입력하면 그 이름으로 송고한 글과 데스크의 답을 볼 수 있습니다. <b>승인 대기 · 수정 요청</b> 상태는 다시 불러와 고칠 수 있고, <b>승인·발행 완료</b>된 글은 잠겨 있습니다 — 대신 ‘수정 요청 남기기’로 데스크에 요청을 보낼 수 있습니다.</p>
+    <p class="tip-help">기자명을 입력하면 그 이름으로 송출한 글과 데스크의 답을 볼 수 있습니다. <b>승인 대기 · 수정 요청</b> 상태는 다시 불러와 고칠 수 있고, <b>승인·발행 완료</b>된 글은 잠겨 있습니다 — 대신 ‘수정 요청 남기기’로 데스크에 요청을 보낼 수 있습니다.</p>
     <div id="myList"><p style="color:var(--muted);font-size:13px">불러오는 중…</p></div>
   </div>
 
@@ -132,8 +171,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=20261228a"></script>
-<script src="js/core.js?v=20261228a"></script>
-<script src="js/reporter.js?v=20261228a"></script>
+<script src="js/config.js?v=20261228b"></script>
+<script src="js/core.js?v=20261228b"></script>
+<script src="js/ai.js?v=20261228b"></script>
+<script src="js/reporter.js?v=20261228b"></script>
 </body>
 </html>

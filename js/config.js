@@ -78,6 +78,14 @@ window.BRIDGE = {
     ]
   },
 
+  // AI 보도자료 생성 (Google Gemini)
+  // API 키는 관리자 화면 [설정]에서 입력해 /meta/geminiKey 에 저장합니다. 이 파일에는 키를 쓰지 않습니다.
+  // 모델명 기본값은 gemini-2.5-flash 이고, 관리자 [설정]에서 바꿔 /meta/aiModel 에 저장할 수 있습니다.
+  ai: {
+    defaultModel: 'gemini-2.5-flash',
+    models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-2.0-flash']
+  },
+
   // 관리자 첫 비밀번호: thebridge2026  (관리자 화면 [설정] 탭에서 바꿀 수 있습니다)
   // 아래는 그 비밀번호의 SHA-256 값입니다. 비밀번호 자체는 저장되지 않습니다.
   adminHash: '2c916965ff8713248501240d7928fd228472ff4fa418521738ffa8b33ac10619',

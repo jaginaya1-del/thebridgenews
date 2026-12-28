@@ -23,7 +23,7 @@ Realtime Database 규칙입니다. (예전 `heung-office` 데이터베이스와�
 | 경로 | 읽기 | 쓰기 | 설명 |
 |---|---|---|---|
 | `/` (루트) | ✗ | ✗ | 기본은 모두 잠금. 아래 경로만 엽니다. |
-| `/meta` | ✓ | ✓ (필드별 검증) | `siteOpen`(창간 준비 중 스위치), `adPlaceholder`, 등록 정보, 관리자 비밀번호 해시 |
+| `/meta` | ✓ | ✓ (필드별 검증) | `siteOpen`(창간 준비 중 스위치), `adPlaceholder`, 등록 정보, 관리자 비밀번호 해시, AI 설정(`geminiKey` · `aiModel`) |
 | `/articles` | ✓ | ✓ (형식·길이 검증) | 발행·임시저장 기사. 홈·기사 화면이 읽고, 관리자 화면이 씁니다. |
 | `/ads` | ✓ | ✓ (형식·길이 검증) | 지면 광고 3자리(`sidebar`·`mid_strip`·`article_bottom`·`any`) |
 | `/submissions` | ✓ | 생성·수정은 아래 **편집 잠금** 규칙대로 | 기자단 송고 글(`reporter.html` → `admin.html [송고 대기함]`) |
@@ -32,10 +32,11 @@ Realtime Database 규칙입니다. (예전 `heung-office` 데이터베이스와�
 
 공통 검증(`".validate"`)으로 막는 것
 
-- 문자열 길이 상한(제목 200자, 본문 80,000자, 사진 data URL 700,000자 등)
+- 문자열 길이 상한(제목 200자, 본문 80,000자, 사진 data URL 700,000자, 글감 `rawMemo` 5,000자, Gemini 키 `geminiKey` 200자, `aiModel` 60자 등)
 - 카테고리(`local`·`economy`·`culture`·`people`·`opinion`), 지역(`national`·`gwangju`·`sudogwon`·`chunggang`·`yeongnam`·`honamjeju`), 광고 자리 값
 - 상태값(`pending`·`revision_requested`·`approved`·`published` / `new`·`checked`·`article`·`done`)
 - 지정하지 않은 필드(`$other`)는 저장 거부 — 스팸·잡음 필드로 저장소가 불어나는 것을 막습니다.
+  (`$other` 는 이름이 붙지 않은 모든 자식을 막으므로, `/articles` 의 `title`·`body`·`status`·`createdAt`·`updatedAt` 과 `/ads` 의 `title`·`slot`·`createdAt`·`updatedAt` 처럼 노드 검증에 쓰는 공통 필드도 이름별 규칙을 함께 두었습니다)
 
 ## 발행 기사 편집 잠금 규칙 (`/submissions/$sid`)
 
@@ -52,6 +53,7 @@ Realtime Database 규칙입니다. (예전 `heung-office` 데이터베이스와�
 3. **승인·발행 완료(`approved` · `published`) — 잠금** —
    - `status`·`title`·`subtitle`·`body`·`author`·`contact`·`category`·`region`·
      `publishedArticleId`·`lockedAt`·`lockedBy` 가 **하나라도 바뀌면 쓰기 거부**,
+   - `rawMemo`(기자가 처음 적은 글감)도 함께 잠깁니다 — 원래 `rawMemo`가 있던 글이면 같은 값이어야 하고, 없던 글이면 새로 넣을 수 없습니다(`!data.child('rawMemo').exists()` 로 분기),
    - **삭제 거부**,
    - 오직 수정 요청 칸(`editRequestNote`, `editRequestAt`, `editRequestPending`,
      `editRequestResolvedAt`, `editRequestReply`)과 `updatedAt` 만 갱신할 수 있습니다.

@@ -313,8 +313,15 @@
     lines.push(JSON.stringify({ title: draft.title, subtitle: draft.subtitle, body: draft.body, category: draft.category, notes: draft.notes }));
     lines.push('');
     lines.push('위 첫 초안은 분량 기준에 못 미칩니다(본문 약 ' + bodyLen(draft.body) + '자, 최소 ' + LENGTHS[lk].min + '자 필요).');
-    lines.push('첫 초안의 사실·제목·분류·문단 구성을 살리면서, ' + LENGTHS[lk].rule);
-    lines.push('기존 문단을 줄이지 말고 [기사다운 깊이]의 다섯 각도로 문단을 보태거나 풀어 써서 분량을 채운 다음, 기사 전체를 JSON 객체 하나로만 출력해 주세요. 글감에 없는 새 사실(인명·기관명·날짜·수치·발언)은 절대 추가하지 않습니다.');
+    lines.push('첫 초안의 문단·제목·분류·사실은 줄이지 말고 그대로 살리면서, 아래처럼 내용을 보태 기사 전체를 완성해 JSON 객체 하나로만 출력해 주세요.');
+    if (lk === 'short') {
+      lines.push('- 기존 문단들을 줄이지 말고 각 문단에 1~2문장씩 보태어 전체를 100~200자 늘립니다(소제목은 그대로 1개).');
+    } else {
+      lines.push('- 첫 초안에서 알맞은 곳에 "## " 소제목 1개와 그 아래 본문 문단 1개(약 250~350자: 이웃의 일상 경험과 공감, 동네 분위기)를 더합니다.');
+      lines.push('- 기존 마무리 문단 앞뒤로 앞으로의 기대와 전망을 담은 내용을 100~200자 보태 이어지게 합니다.');
+    }
+    lines.push('- 최종 본문(body, 공백 포함)은 최소 ' + LENGTHS[lk].min + '자 이상, 목표 ' + LENGTHS[lk].chars + '가 되어야 합니다.');
+    lines.push('- 글감에 없는 새 사실(인명·기관명·날짜·수치·발언)은 절대 추가하지 않고, [기사다운 깊이]의 각도로만 보강합니다.');
     return lines.join('\n');
   }
 

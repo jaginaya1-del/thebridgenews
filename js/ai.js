@@ -17,6 +17,7 @@
     short: {
       label: '짧게',
       chars: '약 450~650자',
+      min: 450,
       rule: '분량은 약 520~620자(450자 미만 금지)로, 소제목(##) 1개와 소제목을 뺀 본문 2~3문단을 씁니다. 각 문단은 3~4문장, 150~200자 분량으로 씁니다.',
       maxTokens: 1536,
       timeout: 60000
@@ -24,6 +25,7 @@
     standard: {
       label: '기본 · 900자',
       chars: '약 850~1,200자',
+      min: 850,
       rule: '분량은 약 1,000~1,150자(850자 미만 금지)로, 소제목(##) 2개와 소제목을 뺀 본문 4~5문단을 씁니다. 각 문단은 4~5문장, 230~270자 분량으로 충분히 풀어 씁니다.',
       maxTokens: 2560,
       timeout: 75000
@@ -31,6 +33,7 @@
     long: {
       label: '자세히 · 1,500자',
       chars: '약 1,300~1,800자',
+      min: 1300,
       rule: '분량은 약 1,550~1,750자(1,300자 미만 금지)로, 소제목(##) 2~3개와 소제목을 뺀 본문 5~6문단을 씁니다. 각 문단은 5~6문장, 260~320자 분량으로 충분히 풀어 쓰고, 본문 중간에 "- "로 시작하는 정리 목록을 항목 3개 이상으로 1곳 넣습니다.',
       maxTokens: 3072,
       timeout: 90000
@@ -56,7 +59,7 @@
     '- 위에서 금지한 "사실"을 지어내지 않는 선에서, 짧은 공지문이 아니라 읽을거리가 있는 지역신문 기사로 충분히 살을 붙입니다. 글감의 사실은 그대로 두고 깊이와 맥락을 더합니다.',
     '- 이 일이 지역 주민의 일상에서 어떤 의미인지, 왜 지금 눈에 들어오는지, 계절의 흐름·동네 풍경·이웃의 생활처럼 누구나 고개를 끄덕일 배경과 공감을 담습니다.',
     '- 살을 붙일 때는 다음 각도를 문단마다 골고루 나눠 씁니다: (1) 일이 벌어진 계절·날씨·동네 분위기, (2) 이웃이라면 누구나 겪어 봤을 비슷한 일상 경험에 대한 공감, (3) 왜 이 일이 지금 의미가 있는지, (4) 주민이 실생활에서 어떻게 받아들일 수 있는지 실용적인 관점, (5) 앞으로의 기대와 전망.',
-    '- 문단 사이를 자연스럽게 잇는 연결 문장을 넣고, 마지막 문단은 여운과 기대가 남는 문장으로 매듭짓습니다.',
+    '- 문단 사이를 자연스럽게 잇는 연결 문장을 넣고, 문장은 짧게 끊지 말고 2~3개의 절이 이어진 풍부한 문장으로 쓰며, 마지막 문단은 여운과 기대가 남는 문장으로 매듭짓습니다.',
     '- 다만 새롭게 더하는 것은 "해석·맥락·공감·정리"까지입니다. 확인되지 않은 구체적 사실(인명·기관명·날짜·수치·발언)은 절대 만들지 말고, 전망이나 평가는 "~라는 점에서 의미가 있습니다", "~할 것으로 보입니다"처럼 일반적인 표현으로만 씁니다.',
     '',
     '[서식]',
@@ -90,7 +93,7 @@
       '- ' + LENGTHS[k].rule,
       '- 분량을 채우려고 글감에 없는 사실을 지어내지 않습니다. 깊이와 분량은 [기사다운 깊이]의 다섯 각도에서 만듭니다.',
       '- 문단 수와 소제목 수는 위 기준에 맞추고, 같은 말을 되풀이하지 않으면서 문단마다 다른 각도로 새롭게 풀어 씁니다.',
-      '- 출력하기 전에 body의 공백 포함 글자 수가 위 범위에 들어오는지 스스로 점검하고, 범위보다 짧으면 [기사다운 깊이]의 각도로 문단을 보강합니다. 그래도 850자(짧게는 450자, 자세히는 1,300자) 미만이면 부족한 기사입니다.'
+      '- 출력하기 전에 body의 공백 포함 글자 수가 위 범위에 들어오는지 스스로 점검하고, 범위보다 짧으면 [기사다운 깊이]의 각도로 문단을 보강합니다. 그래도 ' + LENGTHS[k].min + '자 미만이면 부족한 기사입니다.'
     ].join('\n');
   }
 
@@ -101,13 +104,30 @@
     properties: {
       title: { type: 'STRING' },
       subtitle: { type: 'STRING' },
-      body: { type: 'STRING' },
+      body: { type: 'STRING', description: '본문. 빈 줄로 문단을 나누고 ## 소제목을 넣습니다. 분량 기준을 반드시 채웁니다.' },
       category: { type: 'STRING', enum: VALID_CATS.slice() },
       notes: { type: 'ARRAY', items: { type: 'STRING' } }
     },
     required: ['title', 'subtitle', 'body', 'category', 'notes'],
     propertyOrdering: ['title', 'subtitle', 'body', 'category', 'notes']
   };
+
+  /* 분량 기준을 body 스키마 설명에도 넣어 모델이 출력 길이를 놓치지 않게 합니다. */
+  function buildSchema(length) {
+    var k = normLength(length);
+    return {
+      type: RESPONSE_SCHEMA.type,
+      properties: {
+        title: RESPONSE_SCHEMA.properties.title,
+        subtitle: RESPONSE_SCHEMA.properties.subtitle,
+        body: { type: 'STRING', description: '본문. ' + LENGTHS[k].rule },
+        category: RESPONSE_SCHEMA.properties.category,
+        notes: RESPONSE_SCHEMA.properties.notes
+      },
+      required: RESPONSE_SCHEMA.required.slice(),
+      propertyOrdering: RESPONSE_SCHEMA.propertyOrdering.slice()
+    };
+  }
 
   function korDate(d) {
     var w = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
@@ -133,6 +153,7 @@
     lines.push(String(memo == null ? '' : memo).trim());
     lines.push('');
     lines.push('위 글감을 더 브릿지 지역신문 기사로 정리해 JSON으로만 출력해 주세요. 글감에 없는 사실은 지어내지 말고, 확인이 필요한 항목은 notes에 적어 주세요.');
+    lines.push('※ 분량 미달 금지: body(공백 포함)가 ' + LENGTHS[lk].min + '자 미만이면 부족한 기사입니다. ' + LENGTHS[lk].rule + ' 짧다고 느껴지면 [기사다운 깊이]의 다섯 각도로 문단을 더 풀어 써서 내보내세요.');
     return lines.join('\n');
   }
 
@@ -284,6 +305,7 @@
         key: cfg.key,
         model: cfg.model,
         system: buildSystemPrompt(lk),
+        schema: buildSchema(lk),
         prompt: prompt,
         temperature: 0.7,
         maxOutputTokens: len.maxTokens,
@@ -307,7 +329,7 @@
       { date: new Date(), length: 'short' }
     );
     return callGemini({
-      key: k, model: m, system: buildSystemPrompt('short'), prompt: prompt,
+      key: k, model: m, system: buildSystemPrompt('short'), schema: buildSchema('short'), prompt: prompt,
       temperature: 0.7, maxOutputTokens: LENGTHS.short.maxTokens, timeout: 30000
     })
       .then(function (json) {
@@ -322,6 +344,7 @@
     RESPONSE_SCHEMA: RESPONSE_SCHEMA,
     LENGTHS: LENGTHS,
     buildSystemPrompt: buildSystemPrompt,
+    buildSchema: buildSchema,
     buildUserPrompt: buildUserPrompt,
     loadConfig: loadConfig,
     generatePressRelease: generatePressRelease,

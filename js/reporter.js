@@ -35,7 +35,7 @@
   var state = {
     subs: [], editingId: null, photos: [], busy: false, reqOpen: null,
     aiBusy: false, aiNotes: [], catTouched: false, draftOpen: false, manual: false,
-    aiLength: 'standard'
+    aiLength: 'standard', proofBusy: false, proofSnapshot: null
   };
 
   function normLength(v) { return LENGTH_INFO[v] ? v : 'standard'; }
@@ -327,6 +327,85 @@
     pv.innerHTML = B.renderBody($('#rBody').value);
     pv.hidden = false;
   }
+  function refreshPreviewIfOpen() {
+    var pv = $('#rPreview');
+    if (pv && !pv.hidden) pv.innerHTML = B.renderBody($('#rBody').value);
+  }
+
+  /* ---------- 2단계: 오타·띄어쓰기 점검 (AI 교열) ---------- */
+  function hideProofUndo() {
+    state.proofSnapshot = null;
+    var u = $('#rProofUndo');
+    if (u) { u.hidden = true; u.disabled = false; }
+  }
+  function showProofUndo(snap) {
+    state.proofSnapshot = snap;
+    var u = $('#rProofUndo');
+    if (u) { u.hidden = false; u.disabled = false; }
+  }
+  function runProofread() {
+    if (state.proofBusy) return;
+    if (!window.BridgeAI || typeof window.BridgeAI.proofreadPressRelease !== 'function') {
+      B.toast('AI 기능을 불러오지 못했어요. 페이지를 새로고침해 주세요'); return;
+    }
+    var snap = {
+      title: $('#rTitle').value,
+      subtitle: $('#rSub').value,
+      body: $('#rBody').value
+    };
+    if (!snap.title.trim() && !snap.subtitle.trim() && !snap.body.trim()) {
+      B.toast('먼저 제목이나 본문을 적어 주세요'); return;
+    }
+    state.proofBusy = true;
+    var btn = $('#rProofBtn'), label = btn.textContent;
+    var undo = $('#rProofUndo');
+    btn.disabled = true; btn.textContent = '점검 중…';
+    if (undo) undo.disabled = true;
+
+    window.BridgeAI.proofreadPressRelease(snap).then(function (res) {
+      if (undo) undo.disabled = false;
+      /* 점검 중에 기자가 글을 고쳤으면 결과를 덮어쓰지 않습니다. */
+      if ($('#rTitle').value !== snap.title || $('#rSub').value !== snap.subtitle || $('#rBody').value !== snap.body) {
+        B.toast('글이 바뀌어서 이번 점검 결과는 반영하지 않았어요. 다시 눌러 주세요');
+        return;
+      }
+      var t = res && typeof res.title === 'string' ? res.title : snap.title;
+      var s = res && typeof res.subtitle === 'string' ? res.subtitle : snap.subtitle;
+      var b = res && typeof res.body === 'string' ? res.body : snap.body;
+      var changed = (t.trim() !== snap.title.trim()) || (s.trim() !== snap.subtitle.trim()) || (b.trim() !== snap.body.trim());
+      if (!changed) {
+        hideProofUndo();
+        B.toast('고칠 곳이 없어요, 깔끔해요!');
+        return;
+      }
+      /* 고친 결과를 칸에 그대로 반영하고, 누르기 전 상태를 되돌리기용으로 남깁니다. */
+      $('#rTitle').value = t;
+      $('#rSub').value = s;
+      $('#rBody').value = b;
+      refreshPreviewIfOpen();
+      showProofUndo(snap);
+      var n = res && typeof res.changes === 'number' ? Math.floor(res.changes) : 0;
+      if (!(n > 0)) n = 1;
+      B.toast('오타·띄어쓰기 ' + n + '곳을 고쳤어요');
+    }).catch(function (err) {
+      console.warn('[bridge] proofread failed', err);
+      if (undo) undo.disabled = false;
+      B.toast(window.BridgeAI.friendlyError(err));
+    }).then(function () {
+      state.proofBusy = false;
+      btn.disabled = false; btn.textContent = label;
+    });
+  }
+  function undoProofread() {
+    var snap = state.proofSnapshot;
+    if (!snap) return;
+    $('#rTitle').value = snap.title;
+    $('#rSub').value = snap.subtitle;
+    $('#rBody').value = snap.body;
+    hideProofUndo();
+    refreshPreviewIfOpen();
+    B.toast('점검 전 내용으로 되돌렸어요');
+  }
 
   /* ---------- 1단계 → AI 보도자료 ---------- */
   function runAi() {
@@ -368,6 +447,7 @@
       $('#rTitle').value = res.title || '';
       $('#rSub').value = res.subtitle || '';
       $('#rBody').value = res.body || '';
+      hideProofUndo();
       setAiNotes(res.notes || []);
       hideAiState();
       hidePreview();
@@ -415,6 +495,7 @@
     var body = $('#rBody').value;
     if (memo && !body.trim()) {
       $('#rBody').value = memo;
+      hideProofUndo();
       setAiNotes([]);
       B.toast('메모를 본문으로 옮겼습니다. 직접 다듬어 주세요');
     } else if (memo && body.trim() && body.trim() !== memo) {
@@ -476,6 +557,7 @@
     setAiInfo('');
     setEditNotice(null);
     hideAiState();
+    hideProofUndo();
     hidePreview();
     setDraftBadge('');
     $('#rSubmitBtn').textContent = '데스크로 송출하기';
@@ -514,6 +596,7 @@
     $('#rTitle').value = sub.title || '';
     $('#rSub').value = sub.subtitle || '';
     $('#rBody').value = sub.body || '';
+    hideProofUndo();
     setAiNotes([]);
     setAiInfo(sub.rawMemo ? '' : '처음 적은 글감이 저장되지 않은 글입니다. 1단계에 새 글감을 적고 ‘AI로 보도자료 만들기’로 다시 만들 수도 있어요.');
 
@@ -801,6 +884,12 @@
 
   $('#rHlBtn').addEventListener('click', function () { toggleHighlight($('#rBody')); });
   $('#rPrevBtn').addEventListener('click', togglePreview);
+  $('#rProofBtn').addEventListener('click', runProofread);
+  $('#rProofUndo').addEventListener('click', undoProofread);
+  /* 점검 뒤 기자가 칸을 직접 고치면 되돌리기 스냅샷은 쓰지 않습니다. */
+  ['#rTitle', '#rSub', '#rBody'].forEach(function (sel) {
+    $(sel).addEventListener('input', function () { if (state.proofSnapshot) hideProofUndo(); });
+  });
   $('#rNotesToggle').addEventListener('click', toggleNotes);
   $('#rAiBtn').addEventListener('click', runAi);
   $('#rRedoAi').addEventListener('click', runAi);

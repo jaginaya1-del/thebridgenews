@@ -280,6 +280,8 @@
     if (k === 'timeout') return 'AI 응답이 늦어지고 있어요. 잠시 뒤 ‘다시 만들기’를 눌러 주세요.';
     if (k === 'network') return 'AI 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
     if (k === 'parse' || k === 'empty') return 'AI가 보도자료를 정리하지 못했어요. 글감을 조금 더 자세히 적고 ‘다시 만들기’를 눌러 주세요.';
+    if (k === 'proofread-empty') return '점검할 내용을 먼저 적어 주세요.';
+    if (k === 'proofread-parse' || k === 'proofread-shape') return '오타·띄어쓰기 점검 결과가 정리되지 않아 원문을 그대로 두었어요. 다시 한 번 눌러 주세요.';
     if (k === 'http') {
       if (err.status === 400 || err.status === 401 || err.status === 403) return 'AI 설정에 문제가 있는 것 같아요. 데스크에 알려 주세요.';
       if (err.status === 404) return 'AI 설정에 문제가 있는 것 같아요. 데스크에 알려 주세요.';
@@ -366,6 +368,144 @@
     });
   }
 
+  /* =========================================================
+     오타·띄어쓰기 점검 (교열)
+     · 기자가 이미 다듬은 제목·부제·본문에서 오타·맞춤법·띄어쓰기만 최소한으로 고칩니다.
+     · 내용·사실·서식(##, ==, -, >)·문단 구조는 건드리지 않습니다.
+     ========================================================= */
+  var PROOF_SYSTEM = [
+    '당신은 한국어 교열자입니다. 지역 인터넷신문 「더 브릿지」 기자가 다듬은 보도자료(제목·부제·본문)에서 오타·맞춤법·띄어쓰기 오류만 최소한으로 고칩니다.',
+    '',
+    '[고칠 것 — 오직 이것만]',
+    '- 잘못 친 글자(오타), 맞춤법, 표준어, 명백한 띄어쓰기 오류만 바로잡습니다.',
+    '- 예: "되요"→"돼요", "몇일"→"며칠", "않되"→"안 돼", "할께"→"할게", "어떻해"→"어떻게", 잘못된 따옴표·문장부호.',
+    '- 확실한 오류만 고치고, 애매하면 원문을 그대로 둡니다.',
+    '',
+    '[절대 하지 말 것]',
+    '- 내용을 더하거나 빼거나 줄이지 않습니다. 표현을 다듬거나 바꿔 쓰거나 다시 쓰지 않습니다.',
+    '- 사실(사람 이름·기관명·장소·날짜·시각·숫자·인용)을 바꾸지 않습니다.',
+    '- 말투(합니다체)를 바꾸지 않습니다. 문단 수, 줄바꿈, 빈 줄, 문단 순서를 그대로 둡니다.',
+    '- body의 서식을 그대로 유지합니다: "## " 소제목, "==형광펜==", "- " 목록, "> " 인용. == 표시의 개수와 위치, 소제목·목록·인용의 위치도 그대로 둡니다.',
+    '- 오타가 아닌 표현이 마음에 안 들어도 그대로 둡니다.',
+    '- 고칠 곳이 없으면 원문을 한 글자도 바꾸지 않고 그대로 돌려줍니다.',
+    '',
+    '[출력]',
+    '- 반드시 JSON 객체 하나만 출력합니다: {"title":"...","subtitle":"...","body":"...","changes":0,"summary":"..."}',
+    '- changes는 실제로 고친 곳의 개수(숫자)입니다. 고친 곳이 없으면 0입니다.',
+    '- summary는 고친 내용을 한 줄로 짧게 씁니다(예: "‘되요’→‘돼요’, ‘몇일’→‘며칠’, 띄어쓰기 1곳"). 고칠 곳이 없으면 "고칠 곳 없음"이라고 씁니다.',
+    '- title·subtitle·body에는 고친 뒤의 글 전체를 빠짐없이 넣습니다. 제목·부제·본문이 비어 있으면 빈 문자열로 둡니다.'
+  ].join('\n');
+
+  var PROOF_SCHEMA = {
+    type: 'OBJECT',
+    properties: {
+      title: { type: 'STRING' },
+      subtitle: { type: 'STRING' },
+      body: { type: 'STRING' },
+      changes: { type: 'INTEGER' },
+      summary: { type: 'STRING' }
+    },
+    required: ['title', 'subtitle', 'body', 'changes', 'summary'],
+    propertyOrdering: ['title', 'subtitle', 'body', 'changes', 'summary']
+  };
+
+  function buildProofPrompt(src) {
+    var lines = [];
+    lines.push('[제목]');
+    lines.push(src.title || '');
+    lines.push('');
+    lines.push('[부제]');
+    lines.push(src.subtitle || '');
+    lines.push('');
+    lines.push('[본문]');
+    lines.push(src.body || '');
+    lines.push('');
+    lines.push('위 글에서 오타·맞춤법·띄어쓰기만 최소한으로 고쳐 JSON으로만 출력해 주세요. 내용·사실·문단·서식(##, ==, -, >)은 그대로 두세요.');
+    return lines.join('\n');
+  }
+
+  /* 본문의 뼈대(줄 종류 · 형광펜 · 문단)를 지문처럼 만듭니다. 교열 전후가 다르면 결과를 쓰지 않습니다. */
+  function proofShape(body) {
+    var t = String(body || '').replace(/\r\n/g, '\n').replace(/\s+$/, '');
+    var marks = t.split('\n').map(function (line) {
+      if (/^###\s+/.test(line)) return 'h3';
+      if (/^##\s+/.test(line)) return 'h2';
+      if (/^>\s?/.test(line)) return 'q';
+      if (/^-\s+/.test(line)) return 'li';
+      if (!line.trim()) return 'br';
+      return 'p';
+    });
+    var pairs = (t.match(/==(?:(?:(?!==)[^\n])+?)==/g) || []).length;
+    var eqs = (t.match(/==/g) || []).length;
+    return marks.join(',') + '|hl=' + pairs + '|eq=' + eqs;
+  }
+
+  function proofLine(v, max) {
+    return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max || 160);
+  }
+
+  /* 제목·부제·본문 → { title, subtitle, body, changes, summary, changed }
+     고칠 곳이 없으면 원문을 그대로 돌려줍니다. */
+  function proofreadPressRelease(src) {
+    src = src || {};
+    var orig = {
+      title: String(src.title == null ? '' : src.title),
+      subtitle: String(src.subtitle == null ? '' : src.subtitle),
+      body: String(src.body == null ? '' : src.body)
+    };
+    if (!orig.title.trim() && !orig.subtitle.trim() && !orig.body.trim()) {
+      var e0 = new Error('proofread-empty'); e0.kind = 'proofread-empty';
+      return Promise.reject(e0);
+    }
+    return loadConfig().then(function (cfg) {
+      if (!cfg.key) {
+        var e = new Error('gemini-nokey'); e.kind = 'nokey'; throw e;
+      }
+      return callGemini({
+        key: cfg.key,
+        model: cfg.model,
+        system: PROOF_SYSTEM,
+        schema: PROOF_SCHEMA,
+        prompt: buildProofPrompt(orig),
+        temperature: 0.1,
+        maxOutputTokens: 4096,
+        timeout: src.timeout || 60000
+      }).then(function (json) {
+        var raw = extractText(json);
+        var t = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+        var obj = null;
+        try { obj = JSON.parse(t); } catch (e1) {
+          var i = t.indexOf('{'), j = t.lastIndexOf('}');
+          if (i >= 0 && j > i) { try { obj = JSON.parse(t.slice(i, j + 1)); } catch (e2) {} }
+        }
+        if (!obj || typeof obj !== 'object') {
+          var ep = new Error('proofread-parse'); ep.kind = 'proofread-parse'; throw ep;
+        }
+        var title = (typeof obj.title === 'string' && obj.title.trim()) ? proofLine(obj.title, 120) : orig.title;
+        var subtitle = (typeof obj.subtitle === 'string') ? proofLine(obj.subtitle, 160) : orig.subtitle;
+        if (!subtitle && orig.subtitle.trim()) subtitle = orig.subtitle;
+        var body = (typeof obj.body === 'string') ? String(obj.body).replace(/\r\n/g, '\n').replace(/\s+$/, '') : orig.body;
+        if (!body.trim()) body = orig.body;
+        /* 서식(소제목·형광펜·목록·인용·문단)이 바뀌었거나 길이가 크게 달라지면 교열 결과를 쓰지 않습니다. */
+        var origLen = orig.body.trim().length;
+        if (proofShape(body) !== proofShape(orig.body) || Math.abs(body.trim().length - origLen) > Math.max(30, Math.ceil(origLen * 0.12))) {
+          var es = new Error('proofread-shape'); es.kind = 'proofread-shape'; throw es;
+        }
+        var changed = (title.trim() !== orig.title.trim()) || (subtitle.trim() !== orig.subtitle.trim()) || (body.trim() !== orig.body.trim());
+        var changes = Number(obj.changes);
+        if (!isFinite(changes) || changes < 0) changes = 0;
+        changes = Math.floor(changes);
+        if (!changed) {
+          title = orig.title; subtitle = orig.subtitle; body = orig.body; changes = 0;
+        } else if (changes < 1) {
+          changes = 1;
+        }
+        var summary = (typeof obj.summary === 'string') ? obj.summary.trim().slice(0, 200) : '';
+        return { title: title, subtitle: subtitle, body: body, changes: changes, summary: summary, changed: changed };
+      });
+    });
+  }
+
   /* 관리자 [연결 테스트] — 짧은 샘플 글감으로 실제 호출이 되는지 확인합니다. */
   function testConnection(key, model) {
     var k = String(key || '').trim();
@@ -398,6 +538,10 @@
     buildUserPrompt: buildUserPrompt,
     loadConfig: loadConfig,
     generatePressRelease: generatePressRelease,
+    proofreadPressRelease: proofreadPressRelease,
+    PROOF_SYSTEM: PROOF_SYSTEM,
+    PROOF_SCHEMA: PROOF_SCHEMA,
+    proofShape: proofShape,
     testConnection: testConnection,
     friendlyError: friendlyError,
     cleanModel: cleanModel,

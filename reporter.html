@@ -10,7 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/img/favicon-thebridge.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-thebridge-32.png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=20261228c">
+<link rel="stylesheet" href="css/style.css?v=20261228d">
 </head>
 <body class="admin reporter">
 
@@ -83,6 +83,16 @@
         <b id="rAiStateTitle">AI가 보도자료로 정리하는 중…</b>
         <span id="rAiStateSub">잠시만 기다려 주세요. 보통 10초 안에 끝납니다.</span>
       </div>
+    </div>
+
+    <div class="rep-len-row" id="rLenRow">
+      <span class="rep-len-label">AI 분량</span>
+      <div class="rep-len" id="rLenOpts" role="radiogroup" aria-label="AI 보도자료 분량">
+        <button type="button" data-len="short" role="radio" aria-checked="false">짧게</button>
+        <button type="button" data-len="standard" role="radio" aria-checked="true" class="on">기본 · 900자</button>
+        <button type="button" data-len="long" role="radio" aria-checked="false">자세히 · 1,500자</button>
+      </div>
+      <span class="rep-len-hint" id="rLenHint">약 850~1,200자 · 4~5문단 · 소제목 2개</span>
     </div>
 
     <div class="editor-bar">
@@ -171,9 +181,9 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=20261228c"></script>
-<script src="js/core.js?v=20261228c"></script>
-<script src="js/ai.js?v=20261228c"></script>
-<script src="js/reporter.js?v=20261228c"></script>
+<script src="js/config.js?v=20261228d"></script>
+<script src="js/core.js?v=20261228d"></script>
+<script src="js/ai.js?v=20261228d"></script>
+<script src="js/reporter.js?v=20261228d"></script>
 </body>
 </html>

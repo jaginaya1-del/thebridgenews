@@ -25,10 +25,35 @@
   var MEMO_MIN = 10;
   var BODY_MIN = 20;
 
+  /* AI 보도자료 분량 선택 — js/ai.js의 LENGTHS('short' | 'standard' | 'long')와 맞춥니다. */
+  var LENGTH_INFO = {
+    short:    { label: '짧게',           hint: '약 450~650자 · 2~3문단 · 소제목 1개' },
+    standard: { label: '기본 · 900자',   hint: '약 850~1,200자 · 4~5문단 · 소제목 2개' },
+    long:     { label: '자세히 · 1,500자', hint: '약 1,300~1,800자 · 5~6문단 · 소제목 2~3개' }
+  };
+
   var state = {
     subs: [], editingId: null, photos: [], busy: false, reqOpen: null,
-    aiBusy: false, aiNotes: [], catTouched: false, draftOpen: false, manual: false
+    aiBusy: false, aiNotes: [], catTouched: false, draftOpen: false, manual: false,
+    aiLength: 'standard'
   };
+
+  function normLength(v) { return LENGTH_INFO[v] ? v : 'standard'; }
+  function syncLengthUi() {
+    var key = normLength(state.aiLength);
+    $$('#rLenOpts button').forEach(function (b) {
+      var on = b.getAttribute('data-len') === key;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    var h = $('#rLenHint');
+    if (h) h.textContent = LENGTH_INFO[key].hint;
+  }
+  function setLength(v) {
+    state.aiLength = normLength(v);
+    lsSet('bridge.aiLength', state.aiLength);
+    syncLengthUi();
+  }
 
   /* ---------- helpers ---------- */
   function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -193,7 +218,8 @@
     if (!box) return;
     box.hidden = false; box.className = 'rep-ai-state is-busy';
     $('#rAiStateTitle').textContent = 'AI가 보도자료로 정리하는 중…';
-    $('#rAiStateSub').textContent = '잠시만 기다려 주세요. 보통 10초 안에 끝납니다.';
+    var lk = normLength(state.aiLength);
+    $('#rAiStateSub').textContent = LENGTH_INFO[lk].hint + ' 분량으로 쓰고 있어요 · 보통 10~20초 걸립니다.';
   }
   function showAiError(msg) {
     var box = $('#rAiState');
@@ -334,7 +360,8 @@
       region: id.region,
       regionLabel: B.regionLabel(id.region),
       category: id.category,
-      categoryLabel: B.catLabel(id.category)
+      categoryLabel: B.catLabel(id.category),
+      length: normLength(state.aiLength)
     };
 
     window.BridgeAI.generatePressRelease(memo, opts).then(function (res) {
@@ -757,10 +784,20 @@
     if (savedName) $('#rAuthor').value = savedName;
     if (savedContact) $('#rContact').value = savedContact;
     if (savedFilter) $('#myNameFilter').value = savedFilter;
+    state.aiLength = normLength(lsGet('bridge.aiLength'));
+    syncLengthUi();
     updateMemoCount();
     setStep(1);
     if ($('#myNameFilter').value.trim()) loadMine(); else renderMine();
   });
+
+  if ($('#rLenOpts')) {
+    $('#rLenOpts').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-len]');
+      if (!b) return;
+      setLength(b.getAttribute('data-len'));
+    });
+  }
 
   $('#rHlBtn').addEventListener('click', function () { toggleHighlight($('#rBody')); });
   $('#rPrevBtn').addEventListener('click', togglePreview);

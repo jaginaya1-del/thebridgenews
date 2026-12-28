@@ -696,7 +696,7 @@
     $('#sPhone').value = m.phone || '';
     $('#sEmail').value = m.email || C.site.email;
     if ($('#sGeminiKey')) $('#sGeminiKey').value = m.geminiKey || '';
-    if ($('#sAiModel')) $('#sAiModel').value = m.aiModel || ((C.ai && C.ai.defaultModel) || 'gemini-2.5-flash');
+    if ($('#sAiModel')) $('#sAiModel').value = m.aiModel || ((C.ai && C.ai.defaultModel) || 'gemini-3.5-flash-lite');
   }
 
   /* ---------- 🤖 AI 보도자료 생성 설정 (Gemini) ---------- */
@@ -716,7 +716,7 @@
     el.textContent = text;
   }
 
-  var aiModelDefault = (C.ai && C.ai.defaultModel) || 'gemini-2.5-flash';
+  var aiModelDefault = (C.ai && C.ai.defaultModel) || 'gemini-3.5-flash-lite';
 
   if ($('#sGeminiKeyToggle')) {
     $('#sGeminiKeyToggle').addEventListener('click', function () {

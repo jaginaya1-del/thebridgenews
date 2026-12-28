@@ -52,7 +52,7 @@ Realtime Database 루트를 그대로 씁니다. 설정은 `js/config.js`의 `fi
 
 ## 기자단 송고 · AI 보도자료 · 데스크 승인 · 발행 기사 편집 잠금
 
-1. **1단계 — 글감 던지기 (`reporter.html`)**: 기자명(필수, `localStorage`에 기억)·연락처(선택)·지역(기본 경기·광주)·카테고리(기본 지역·사회)를 고르고, 사진(최대 6장 · **가로 1000px·높이 1400px·JPEG 품질 0.72**로 브라우저에서 자동 축소)을 붙인 뒤 **`✨ AI로 보도자료 만들기`**를 누르면 Google Gemini(`gemini-2.5-flash` 기본)가 글감을 따뜻한 **합니다체** 보도자료로 정리해 줍니다. 글감에 없는 사실은 지어내지 않고, 확인이 필요하면 ‘확인 필요 메모’로 따로 보여 줍니다.
+1. **1단계 — 글감 던지기 (`reporter.html`)**: 기자명(필수, `localStorage`에 기억)·연락처(선택)·지역(기본 경기·광주)·카테고리(기본 지역·사회)를 고르고, 사진(최대 6장 · **가로 1000px·높이 1400px·JPEG 품질 0.72**로 브라우저에서 자동 축소)을 붙인 뒤 **`✨ AI로 보도자료 만들기`**를 누르면 Google Gemini(`gemini-3.5-flash-lite` 기본, 대안 `gemini-3.6-flash`)가 글감을 따뜻한 **합니다체** 보도자료로 정리해 줍니다. 글감에 없는 사실은 지어내지 않고, 확인이 필요하면 ‘확인 필요 메모’로 따로 보여 줍니다.
 2. **2단계 — 보도자료 확인·다듬기**: AI가 채운 제목·부제·본문(핵심 문장 `==형광펜==`, `##` 소제목, `>` 인용, `-` 목록)을 자유롭게 고치고, **`🔄 다시 만들기`**(1단계 글감으로 재생성) 또는 **`데스크로 송출하기`**를 누릅니다. 송출하면 `/submissions`에 `status: "pending"`, `rawMemo`(원래 글감)와 함께 들어갑니다. AI 없이 **‘원본 메모 직접 쓰기’**로 메모를 본문에 옮겨 직접 쓸 수도 있습니다.
 3. **내 송고 현황**: 기자명으로 거른 목록에서 상태 배지(승인 대기·수정 요청·발행 완료)와 데스크 메모를 봅니다.
    - `pending` · `revision_requested` → **불러와 수정**(1단계 글감·2단계 본문을 불러와 고치고 다시 송출 → 다시 `pending`) · **삭제**
@@ -63,7 +63,7 @@ Realtime Database 루트를 그대로 씁니다. 설정은 `js/config.js`의 `fi
 
 ## AI 보도자료 생성 설정 (Gemini)
 
-- 관리자 → **설정** → **`🤖 AI 보도자료 생성 설정 (Gemini)`**에서 **Gemini API 키**와 **모델명**(기본 `gemini-2.5-flash`)을 입력하고 **`AI 설정 저장`** → `/meta/geminiKey` · `/meta/aiModel`에 저장됩니다. **`연결 테스트`**로 실제 호출이 되는지 확인할 수 있습니다.
+- 관리자 → **설정** → **`🤖 AI 보도자료 생성 설정 (Gemini)`**에서 **Gemini API 키**와 **모델명**(기본 `gemini-3.5-flash-lite`, 대안으로 `gemini-3.6-flash` 제안)을 입력하고 **`AI 설정 저장`** → `/meta/geminiKey` · `/meta/aiModel`에 저장됩니다. **`연결 테스트`**로 실제 호출이 되는지 확인할 수 있습니다.
 - 기자 화면(`reporter.html`)에는 키 입력칸이나 설정 용어가 보이지 않고, `js/ai.js`가 `/meta`에서 조용히 읽어 `https://generativelanguage.googleapis.com/v1beta/models/{모델}:generateContent`를 호출합니다(출력은 `responseMimeType: application/json` + 스키마).
 - API 키는 저장소·설정 파일(`js/config.js`)에 절대 쓰지 않습니다. Google Cloud Console에서 키에 **HTTP 리퍼러 제한**(`http://thebridgenews.kr/*`, `https://thebridgenews.kr/*`, 미리보기 `https://jaginaya1-del.github.io/thebridgenews/*`)을 걸어 두세요.
 - 키가 비어 있으면 기자 화면은 “AI가 아직 준비되지 않았어요” 안내와 함께 **‘원본 메모 직접 쓰기’**로 직접 작성할 수 있게 안내합니다.

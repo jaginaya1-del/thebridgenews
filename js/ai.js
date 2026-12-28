@@ -8,7 +8,7 @@
   'use strict';
   var B = window.Bridge, C = B.cfg;
   var AI = (C && C.ai) || {};
-  var DEFAULT_MODEL = AI.defaultModel || 'gemini-2.5-flash';
+  var DEFAULT_MODEL = AI.defaultModel || 'gemini-3.5-flash-lite';
   var API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
   var VALID_CATS = ['local', 'economy', 'culture', 'people', 'opinion'];
 

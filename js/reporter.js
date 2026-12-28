@@ -219,7 +219,7 @@
     box.hidden = false; box.className = 'rep-ai-state is-busy';
     $('#rAiStateTitle').textContent = 'AI가 보도자료로 정리하는 중…';
     var lk = normLength(state.aiLength);
-    $('#rAiStateSub').textContent = LENGTH_INFO[lk].hint + ' 분량으로 쓰고 있어요 · 보통 10~20초 걸립니다.';
+    $('#rAiStateSub').textContent = LENGTH_INFO[lk].hint + ' 분량으로 쓰고 있어요 · 보통 15~30초 걸립니다.';
   }
   function showAiError(msg) {
     var box = $('#rAiState');

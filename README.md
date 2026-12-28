@@ -65,7 +65,7 @@ Realtime Database 루트를 그대로 씁니다. 설정은 `js/config.js`의 `fi
 
 - 관리자 → **설정** → **`🤖 AI 보도자료 생성 설정 (Gemini)`**에서 **Gemini API 키**와 **모델명**(기본 `gemini-3.5-flash-lite`, 대안으로 `gemini-3.6-flash` 제안)을 입력하고 **`AI 설정 저장`** → `/meta/geminiKey` · `/meta/aiModel`에 저장됩니다. **`연결 테스트`**로 실제 호출이 되는지 확인할 수 있습니다.
 - 기자 화면(`reporter.html`)에는 키 입력칸이나 설정 용어가 보이지 않고, `js/ai.js`가 `/meta`에서 조용히 읽어 `https://generativelanguage.googleapis.com/v1beta/models/{모델}:generateContent`를 호출합니다(출력은 `responseMimeType: application/json` + 스키마).
-- 기자 화면 1단계의 **AI 분량** 선택으로 기사 길이를 고릅니다: **짧게**(약 450~650자 · 2~3문단 · 소제목 1개) · **기본 · 900자**(약 850~1,200자 · 4~5문단 · 소제목 2개, 기본값) · **자세히 · 1,500자**(약 1,300~1,800자 · 5~6문단 · 소제목 2~3개 + `-` 목록 1곳). 선택값은 `js/ai.js`의 `generatePressRelease(memo, { length })`와 `🔄 다시 만들기`에 그대로 적용됩니다.
+- 기자 화면 1단계의 **AI 분량** 선택으로 기사 길이를 고릅니다: **짧게**(약 450~650자 · 2~3문단 · 소제목 1개) · **기본 · 900자**(약 850~1,200자 · 4~5문단 · 소제목 2개, 기본값) · **자세히 · 1,500자**(약 1,300~1,800자 · 5~6문단 · 소제목 2~3개 + `-` 목록 1곳). 선택값은 `js/ai.js`의 `generatePressRelease(memo, { length })`와 `🔄 다시 만들기`에 그대로 적용됩니다. 첫 초안이 최소 글자 수(짧게 450자 · 기본 850자 · 자세히 1,300자, 공백 포함)에 못 미치면 같은 조건으로 한 번 더 보강을 요청해 분량을 채웁니다(보강이 실패해도 첫 초안을 그대로 보여 줍니다).
 - API 키는 저장소·설정 파일(`js/config.js`)에 절대 쓰지 않습니다. Google Cloud Console에서 키에 **HTTP 리퍼러 제한**(`http://thebridgenews.kr/*`, `https://thebridgenews.kr/*`, 미리보기 `https://jaginaya1-del.github.io/thebridgenews/*`)을 걸어 두세요.
 - 키가 비어 있으면 기자 화면은 “AI가 아직 준비되지 않았어요” 안내와 함께 **‘원본 메모 직접 쓰기’**로 직접 작성할 수 있게 안내합니다.
 

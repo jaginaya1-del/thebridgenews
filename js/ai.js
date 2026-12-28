@@ -290,29 +290,68 @@
     return 'AI 요청에 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.';
   }
 
+  function bodyLen(s) {
+    return String(s || '').trim().length; // 공백 포함 글자 수
+  }
+
+  /* 첫 초안이 최소 분량에 못 미치면 같은 조건으로 한 번 더 보강해 달라고 요청합니다. */
+  function buildExpandPrompt(memo, draft, length, opts) {
+    opts = opts || {};
+    var lk = normLength(length);
+    var lines = [];
+    lines.push('오늘 날짜: ' + korDate(opts.date instanceof Date ? opts.date : new Date()));
+    if (opts.regionLabel) lines.push('지역: ' + opts.regionLabel);
+    if (opts.category) {
+      lines.push('기자가 고른 분류: ' + (opts.categoryLabel || opts.category) + ' (' + opts.category + ')');
+    }
+    lines.push('요청 분량: ' + LENGTHS[lk].label + ' — ' + LENGTHS[lk].rule);
+    lines.push('');
+    lines.push('[글감]');
+    lines.push(String(memo == null ? '' : memo).trim());
+    lines.push('');
+    lines.push('[첫 초안 — 분량 미달]');
+    lines.push(JSON.stringify({ title: draft.title, subtitle: draft.subtitle, body: draft.body, category: draft.category, notes: draft.notes }));
+    lines.push('');
+    lines.push('위 첫 초안은 분량 기준에 못 미칩니다(본문 약 ' + bodyLen(draft.body) + '자, 최소 ' + LENGTHS[lk].min + '자 필요).');
+    lines.push('첫 초안의 사실·제목·분류·문단 구성을 살리면서, ' + LENGTHS[lk].rule);
+    lines.push('기존 문단을 줄이지 말고 [기사다운 깊이]의 다섯 각도로 문단을 보태거나 풀어 써서 분량을 채운 다음, 기사 전체를 JSON 객체 하나로만 출력해 주세요. 글감에 없는 새 사실(인명·기관명·날짜·수치·발언)은 절대 추가하지 않습니다.');
+    return lines.join('\n');
+  }
+
   /* 글감 → 보도자료 { title, subtitle, body, category, notes }
      opts.length: 'short' | 'standard'(기본) | 'long' */
   function generatePressRelease(memo, opts) {
     opts = opts || {};
     var lk = normLength(opts.length);
     var len = LENGTHS[lk];
+    var baseOpts = Object.assign({}, opts, { length: lk });
     return loadConfig().then(function (cfg) {
       if (!cfg.key) {
         var e = new Error('gemini-nokey'); e.kind = 'nokey'; throw e;
       }
-      var prompt = buildUserPrompt(memo, Object.assign({}, opts, { length: lk }));
-      return callGemini({
+      var genOpts = {
         key: cfg.key,
         model: cfg.model,
         system: buildSystemPrompt(lk),
         schema: buildSchema(lk),
-        prompt: prompt,
         temperature: 0.7,
         maxOutputTokens: len.maxTokens,
         timeout: opts.timeout || len.timeout
+      };
+      return callGemini(Object.assign({}, genOpts, { prompt: buildUserPrompt(memo, baseOpts) })).then(function (json) {
+        var first = parseResult(extractText(json));
+        if (bodyLen(first.body) >= len.min) return first;
+        /* 짧게 나왔으면 한 번 더 보강 요청 — 실패해도 첫 초안을 그대로 돌려줍니다. */
+        genOpts.prompt = buildExpandPrompt(memo, first, lk, baseOpts);
+        genOpts.timeout = opts.timeout || (len.timeout + 30000);
+        return callGemini(Object.assign({}, genOpts)).then(function (json2) {
+          var second = parseResult(extractText(json2));
+          return bodyLen(second.body) > bodyLen(first.body) ? second : first;
+        }).catch(function (e2) {
+          console.warn('[bridge] AI expand failed', e2);
+          return first;
+        });
       });
-    }).then(function (json) {
-      return parseResult(extractText(json));
     });
   }
 

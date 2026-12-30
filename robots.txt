@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /admin.html
-Sitemap: https://thebridgenews.kr/sitemap.xml
+Disallow: /reporter.html
+Sitemap: http://thebridgenews.kr/sitemap.xml
